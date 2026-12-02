@@ -13,13 +13,53 @@ import {
   W12_DUE_DATE,
 } from "@/lib/finance-rules";
 import { W12_SHIPMENT_ID } from "@/lib/week12-finance-seed";
-import { Notice, PageHeader } from "@/components/Notice";
+import { Notice } from "@/components/Notice";
 import { useToast } from "@/components/ToastProvider";
+import type { ARPayStatus, InvoiceStatus, ReceiptStatus } from "@/lib/types";
 
 type Tab = "invoice" | "ar" | "receipt" | "audit";
 
+function Pill({
+  tone,
+  children,
+}: {
+  tone: "draft" | "posted" | "void" | "open" | "partial" | "paid" | "warn";
+  children: React.ReactNode;
+}) {
+  const cls: Record<typeof tone, string> = {
+    draft: "bg-[var(--accent-soft)] text-[var(--wood)]",
+    posted: "bg-[var(--brand-soft)] text-[var(--brand-deep)]",
+    void: "bg-[var(--linen)] text-[var(--muted)]",
+    open: "bg-[var(--mist-blue)]/50 text-[var(--mist-blue-deep)]",
+    partial: "bg-[var(--warn-bg)] text-[var(--espresso)]",
+    paid: "bg-[var(--brand-soft)] text-[var(--brand)]",
+    warn: "bg-[var(--danger-bg)] text-[var(--danger)]",
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-[0.04em] ${cls[tone]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+function invTone(s: InvoiceStatus): "draft" | "posted" | "void" {
+  if (s === "Posted") return "posted";
+  if (s === "Void") return "void";
+  return "draft";
+}
+function rcpTone(s: ReceiptStatus): "draft" | "posted" | "void" {
+  return invTone(s);
+}
+function arTone(s: ARPayStatus): "open" | "partial" | "paid" | "void" {
+  if (s === "Partial") return "partial";
+  if (s === "Paid") return "paid";
+  if (s === "Void") return "void";
+  return "open";
+}
+
 export default function ReceivablesPage() {
-  const app = useApp();
   const {
     hydrated,
     currentUser,
@@ -43,7 +83,7 @@ export default function ReceivablesPage() {
     arBalance,
     arPaid,
     switchUser,
-  } = app;
+  } = useApp();
   const { pushToast } = useToast();
   const [tab, setTab] = useState<Tab>("invoice");
   const [asOf, setAsOf] = useState(W12_BUSINESS_DATE);
@@ -54,9 +94,15 @@ export default function ReceivablesPage() {
   const [payAmount, setPayAmount] = useState("3000");
   const [payDate, setPayDate] = useState("2026-12-02");
   const [evidence, setEvidence] = useState("DEMO-PAY-001");
-  const [evidenceNote, setEvidenceNote] = useState("模擬匯款核對：部分收款 3000");
+  const [evidenceNote, setEvidenceNote] = useState(
+    "模擬匯款核對：部分收款 3,000",
+  );
 
-  const kpi = useMemo(() => financeKpi(asOf), [financeKpi, asOf]);
+  const kpi = useMemo(
+    () => financeKpi(asOf),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh when finance docs change
+    [financeKpi, asOf, invoices, arItems, receipts, allocations],
+  );
   const snapP002 = inventorySnap("P002");
   const snapP011 = inventorySnap("P011");
   const isAdmin = currentUser?.Role === "Admin";
@@ -65,12 +111,22 @@ export default function ReceivablesPage() {
     () =>
       shipments.filter((s) => {
         if (s.Shipment_Status !== "Posted") return false;
-        const posted = invoices.some(
+        return !invoices.some(
           (i) => i.Shipment_ID === s.Shipment_ID && i.Status === "Posted",
         );
-        return !posted;
       }),
     [shipments, invoices],
+  );
+
+  const counts = useMemo(
+    () => ({
+      invDraft: invoices.filter((i) => i.Status === "Draft").length,
+      invPosted: invoices.filter((i) => i.Status === "Posted").length,
+      arOpen: arItems.filter((a) => a.Status === "Open" || a.Status === "Partial")
+        .length,
+      rcpDraft: receipts.filter((r) => r.Status === "Draft").length,
+    }),
+    [invoices, arItems, receipts],
   );
 
   function note(ok: boolean, msg: string) {
@@ -142,8 +198,7 @@ export default function ReceivablesPage() {
   if (!hydrated) {
     return (
       <div className="space-y-4 animate-rise" data-week12="finance-loading">
-        <PageHeader title="發票／應收／收款" description="第 12 週" />
-        <Notice kind="info">正在載入本機資料…</Notice>
+        <p className="text-sm text-[var(--muted)]">正在載入本機資料…</p>
       </div>
     );
   }
@@ -158,26 +213,36 @@ export default function ReceivablesPage() {
     : [];
 
   return (
-    <div className="space-y-6 animate-rise" data-week12="finance" data-week12-marker="week12-invoice-ar-20261202">
+    <div
+      className="space-y-6 animate-rise"
+      data-week12="finance"
+      data-week12-marker="week12-invoice-ar-20261202"
+    >
       <header className="relative overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-5 py-6 sm:px-7">
         <div
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 opacity-90"
           aria-hidden
           style={{
             background:
-              "radial-gradient(ellipse 65% 80% at 0% 0%, rgba(217,226,232,0.55), transparent 55%), radial-gradient(ellipse 45% 55% at 100% 10%, rgba(201,184,163,0.3), transparent 50%)",
+              "radial-gradient(ellipse 70% 90% at 0% 0%, rgba(217,226,232,0.55), transparent 55%), radial-gradient(ellipse 50% 60% at 100% 0%, rgba(201,184,163,0.32), transparent 52%), linear-gradient(165deg, rgba(250,248,244,0.4), transparent 60%)",
           }}
         />
-        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="eyebrow mb-2">挪威的咖啡 · 第 12 週</p>
-            <h1 className="font-display text-[1.85rem] tracking-[0.04em] text-[var(--brand-deep)] sm:text-[2.15rem]">
+            <p className="eyebrow mb-2">挪威的咖啡 · Finance · W12</p>
+            <h1 className="font-display text-[1.9rem] tracking-[0.04em] text-[var(--brand-deep)] sm:text-[2.2rem]">
               模擬發票／應收／收款
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
-              已出貨 ≠ 已收款 · 銀行入帳 ≠ 正確沖抵 · DEMO 憑證 ≠ 統一發票 ·
-              Staff 草稿／Admin 過帳
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--muted)]">
+              訂單 → 出貨 → 請款 → 應收 → 收款 → 銷帳。已出貨≠已收款；Evidence_Ref
+              唯一；Staff 製單／Admin 核對過帳。
             </p>
+            <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+              <Pill tone="draft">草稿 {counts.invDraft}</Pill>
+              <Pill tone="posted">已過帳請款 {counts.invPosted}</Pill>
+              <Pill tone="open">待收 AR {counts.arOpen}</Pill>
+              <Pill tone="partial">收款草稿 {counts.rcpDraft}</Pill>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -198,61 +263,134 @@ export default function ReceivablesPage() {
         </div>
       </header>
 
-      <Notice kind="info">
-        O2C 六種紀錄：訂單 → 出貨 → 模擬請款 → 應收 → 收款 → 銷帳。請款／收款全程不改庫存。
-        目前庫存 P002 {snapP002 ? `${snapP002.On_Hand}/${snapP002.Reserved}/${snapP002.Available}` : "—"}
-        、P011 {snapP011 ? `${snapP011.On_Hand}/${snapP011.Reserved}/${snapP011.Available}` : "—"}。
-      </Notice>
-
-      {flash && <Notice kind="info">{flash}</Notice>}
-      {error && <Notice kind="error">{error}</Notice>}
-
-      <section
-        className="kpi-band grid grid-cols-2 border border-[var(--border)] lg:grid-cols-4"
-        aria-label="財務 KPI"
+      {/* O2C strip */}
+      <nav
+        className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--paper)]/80 px-3 py-2.5 text-[11px] text-[var(--muted)]"
+        aria-label="O2C 六種紀錄"
       >
         {[
-          { label: "累計有效請款", value: formatTwd(kpi.postedInvoiceTotal) },
-          { label: "累計有效銷帳", value: formatTwd(kpi.postedAllocationTotal) },
-          { label: "期末未收", value: formatTwd(kpi.endingBalance) },
-          { label: "逾期未收", value: formatTwd(kpi.overdueBalance) },
-        ].map((k) => (
-          <div key={k.label} className="px-4 py-3">
-            <p className="text-[11px] tracking-[0.08em] text-[var(--muted)]">{k.label}</p>
-            <p className="mt-1 font-display text-xl text-[var(--brand-deep)]">{k.value}</p>
-          </div>
+          "訂單",
+          "出貨",
+          "模擬請款",
+          "應收",
+          "收款",
+          "銷帳",
+        ].map((label, i) => (
+          <span key={label} className="inline-flex items-center gap-1.5">
+            {i > 0 && (
+              <span className="text-[var(--border)]" aria-hidden>
+                →
+              </span>
+            )}
+            <span
+              className={`rounded-full px-2 py-0.5 ${
+                i >= 2
+                  ? "bg-[var(--brand-soft)] font-medium text-[var(--brand-deep)]"
+                  : "bg-[var(--linen)]"
+              }`}
+            >
+              {label}
+            </span>
+          </span>
         ))}
-      </section>
+        <span className="ml-auto hidden sm:inline">
+          DEMO ≠ 統一發票 · 非銀行實入帳
+        </span>
+      </nav>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <p className="text-[11px] tracking-[0.08em] text-[var(--muted)]">
+            累計有效請款
+          </p>
+          <p className="mt-1 font-display text-xl text-[var(--brand-deep)]">
+            {formatTwd(kpi.postedInvoiceTotal)}
+          </p>
+        </div>
+        <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <p className="text-[11px] tracking-[0.08em] text-[var(--muted)]">
+            累計有效銷帳
+          </p>
+          <p className="mt-1 font-display text-xl text-[var(--brand-deep)]">
+            {formatTwd(kpi.postedAllocationTotal)}
+          </p>
+        </div>
+        <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <p className="text-[11px] tracking-[0.08em] text-[var(--muted)]">
+            期末未收
+          </p>
+          <p className="mt-1 font-display text-xl text-[var(--brand-deep)]">
+            {formatTwd(kpi.endingBalance)}
+          </p>
+        </div>
+        <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <p className="text-[11px] tracking-[0.08em] text-[var(--muted)]">
+            逾期未收
+          </p>
+          <p
+            className={`mt-1 font-display text-xl ${
+              kpi.overdueBalance > 0
+                ? "text-[var(--danger)]"
+                : "text-[var(--brand-deep)]"
+            }`}
+          >
+            {formatTwd(kpi.overdueBalance)}
+          </p>
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label className="text-[var(--muted)]">
+        <label className="inline-flex items-center gap-2 text-[var(--muted)]">
           基準日 As_Of
           <input
             type="date"
-            className="ml-2 rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-1"
+            className="field py-1.5 text-sm"
             value={asOf}
             onChange={(e) => setAsOf(e.target.value)}
             data-week12="as-of"
           />
         </label>
-        <span className="text-[var(--muted)]">
-          角色：{currentUser.User_Name}（{currentUser.Role}）
+        <span className="rounded-full border border-[var(--border-soft)] bg-[var(--paper)] px-3 py-1 text-xs">
+          {currentUser.User_Name} · {currentUser.Role}
+          {isAdmin ? "（核對者）" : "（製單者）"}
+        </span>
+        <span className="text-xs text-[var(--muted)]">
+          庫存 P002{" "}
+          {snapP002
+            ? `${snapP002.On_Hand}/${snapP002.Reserved}/${snapP002.Available}`
+            : "—"}{" "}
+          · P011{" "}
+          {snapP011
+            ? `${snapP011.On_Hand}/${snapP011.Reserved}/${snapP011.Available}`
+            : "—"}
         </span>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-2">
+      {flash && <Notice kind="info">{flash}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+
+      <div
+        className="flex flex-wrap gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--linen)]/40 p-1"
+        role="tablist"
+      >
         {(
           [
             ["invoice", "模擬發票／請款"],
             ["ar", "應收對帳"],
             ["receipt", "收款與銷帳"],
-            ["audit", "財務稽核"],
+            ["audit", "Finance_Audit"],
           ] as const
         ).map(([id, label]) => (
           <button
             key={id}
             type="button"
-            className={tab === id ? "btn-primary" : "btn-ghost"}
+            role="tab"
+            aria-selected={tab === id}
+            className={`rounded-[10px] px-3.5 py-2 text-sm transition ${
+              tab === id
+                ? "bg-[var(--surface)] font-medium text-[var(--brand-deep)] shadow-[var(--shadow-hairline)]"
+                : "text-[var(--muted)] hover:text-[var(--brand-deep)]"
+            }`}
             onClick={() => setTab(id)}
             data-week12={`tab-${id}`}
           >
@@ -262,25 +400,33 @@ export default function ReceivablesPage() {
       </div>
 
       {tab === "invoice" && (
-        <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
-          <section className="space-y-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-            <h2 className="font-display text-lg text-[var(--brand-deep)]">可請款出貨</h2>
-            <p className="text-xs text-[var(--muted)]">
-              僅已過帳且未請款的完整出貨；建議先「載入第12週範例」取得 {W12_SHIPMENT_ID}。
-            </p>
+        <div className="grid gap-5 lg:grid-cols-[0.95fr_1.15fr]">
+          <section className="surface-panel space-y-4 p-4 sm:p-5">
+            <div>
+              <h2 className="font-display text-lg text-[var(--brand-deep)]">
+                可請款出貨
+              </h2>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                僅已過帳且未請款完整出貨。建議先載入範例取得 {W12_SHIPMENT_ID}。
+              </p>
+            </div>
             <ul className="space-y-2">
               {billableShipments.length === 0 && (
-                <li className="text-sm text-[var(--muted)]">目前沒有可請款出貨。</li>
+                <li className="rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] px-3 py-4 text-sm text-[var(--muted)]">
+                  目前沒有可請款出貨。請按「載入第12週範例」。
+                </li>
               )}
               {billableShipments.map((s) => (
                 <li
                   key={s.Shipment_ID}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border-soft)] px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--paper)]/70 px-3 py-2.5"
                 >
                   <div>
-                    <p className="font-medium">{s.Shipment_ID}</p>
+                    <p className="font-medium text-[var(--brand-deep)]">
+                      {s.Shipment_ID}
+                    </p>
                     <p className="text-xs text-[var(--muted)]">
-                      訂單 {s.Order_ID} · 出貨日 {s.Shipment_Date} · 物流 {s.Delivery_Status}
+                      {s.Order_ID} · {s.Shipment_Date} · 物流 {s.Delivery_Status}
                     </p>
                   </div>
                   <button
@@ -295,108 +441,121 @@ export default function ReceivablesPage() {
               ))}
             </ul>
 
-            <h2 className="pt-2 font-display text-lg text-[var(--brand-deep)]">請款清單</h2>
-            <ul className="space-y-2">
-              {[...invoices]
-                .sort((a, b) => b.Invoice_ID.localeCompare(a.Invoice_ID))
-                .map((i) => (
-                  <li key={i.Invoice_ID}>
-                    <button
-                      type="button"
-                      className={`w-full rounded border px-3 py-2 text-left ${
-                        selectedInvoice === i.Invoice_ID
-                          ? "border-[var(--brand)] bg-[var(--brand-soft)]/40"
-                          : "border-[var(--border-soft)]"
-                      }`}
-                      onClick={() => setSelectedInvoice(i.Invoice_ID)}
-                    >
-                      <span className="font-medium">{i.Invoice_ID}</span>
-                      <span className="ml-2 text-xs text-[var(--muted)]">
-                        {invoiceStatusLabelZh(i.Status)} · {formatTwd(i.Total_Amount)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              {invoices.length === 0 && (
-                <li className="text-sm text-[var(--muted)]">尚無請款憑證。</li>
-              )}
-            </ul>
+            <div className="border-t border-[var(--border-soft)] pt-3">
+              <h3 className="text-sm font-medium text-[var(--brand-deep)]">
+                請款清單
+              </h3>
+              <ul className="mt-2 space-y-1.5">
+                {[...invoices]
+                  .sort((a, b) => b.Invoice_ID.localeCompare(a.Invoice_ID))
+                  .map((i) => (
+                    <li key={i.Invoice_ID}>
+                      <button
+                        type="button"
+                        className={`flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-left transition ${
+                          selectedInvoice === i.Invoice_ID
+                            ? "border-[var(--brand)]/40 bg-[var(--brand-soft)]/50"
+                            : "border-[var(--border-soft)] hover:border-[var(--brand)]/25"
+                        }`}
+                        onClick={() => setSelectedInvoice(i.Invoice_ID)}
+                      >
+                        <span>
+                          <span className="font-medium">{i.Invoice_ID}</span>
+                          <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
+                            {i.Shipment_ID} · {formatTwd(i.Total_Amount)}
+                          </span>
+                        </span>
+                        <Pill tone={invTone(i.Status)}>
+                          {invoiceStatusLabelZh(i.Status)}
+                        </Pill>
+                      </button>
+                    </li>
+                  ))}
+                {invoices.length === 0 && (
+                  <li className="text-sm text-[var(--muted)]">尚無請款憑證。</li>
+                )}
+              </ul>
+            </div>
           </section>
 
-          <section className="space-y-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--paper)]/60 p-4">
-            <h2 className="font-display text-lg text-[var(--brand-deep)]">請款詳情</h2>
-            {!inv && <p className="text-sm text-[var(--muted)]">選左側請款單查看快照。</p>}
+          <section className="surface-panel space-y-4 p-4 sm:p-5">
+            <h2 className="font-display text-lg text-[var(--brand-deep)]">
+              請款詳情 · 成交快照
+            </h2>
+            {!inv && (
+              <p className="text-sm text-[var(--muted)]">
+                選左側請款單檢視快照與過帳。
+              </p>
+            )}
             {inv && (
               <>
-                <dl className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <dt className="text-[var(--muted)]">客戶</dt>
-                    <dd>{customerName(inv.Customer_ID)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--muted)]">狀態</dt>
-                    <dd>{invoiceStatusLabelZh(inv.Status)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--muted)]">來源出貨</dt>
-                    <dd>{inv.Shipment_ID}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--muted)]">來源訂單</dt>
-                    <dd>{inv.Order_ID}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--muted)]">請款日</dt>
-                    <dd>{inv.Invoice_Date}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--muted)]">到期日</dt>
-                    <dd>{inv.Due_Date}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--muted)]">付款條件快照</dt>
-                    <dd>{inv.Payment_Terms_Snapshot}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--muted)]">幣別</dt>
-                    <dd>{inv.Currency}</dd>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={invTone(inv.Status)}>
+                    {invoiceStatusLabelZh(inv.Status)}
+                  </Pill>
+                  <span className="text-xs text-[var(--muted)]">
+                    DEMO 模擬憑證 · 不可對外當統一發票
+                  </span>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-3">
+                  {[
+                    ["客戶", customerName(inv.Customer_ID)],
+                    ["來源出貨", inv.Shipment_ID],
+                    ["來源訂單", inv.Order_ID],
+                    ["請款日", inv.Invoice_Date],
+                    ["到期日", inv.Due_Date],
+                    ["付款條件", inv.Payment_Terms_Snapshot],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-[11px] text-[var(--muted)]">{k}</dt>
+                      <dd className="font-medium text-[var(--brand-deep)]">
+                        {v}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--border)] text-[var(--muted)]">
-                      <th className="py-1">商品</th>
-                      <th>量</th>
-                      <th>單價</th>
-                      <th>折%</th>
-                      <th>未稅</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invLines.map((d) => (
-                      <tr key={d.Line_No} className="border-b border-[var(--border-soft)]">
-                        <td className="py-1">
-                          {d.Product_Name_Snapshot}
-                          <span className="block text-[11px] text-[var(--muted)]">
-                            {d.Product_ID}
-                          </span>
-                        </td>
-                        <td>{d.Qty}</td>
-                        <td>{d.Unit_Price}</td>
-                        <td>{d.Discount_Rate}</td>
-                        <td>{formatTwd(d.Line_Amount)}</td>
+                <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-soft)]">
+                  <table className="w-full min-w-[480px] text-left text-sm">
+                    <thead>
+                      <tr className="bg-[var(--linen)]/60 text-[11px] tracking-[0.04em] text-[var(--muted)]">
+                        <th className="px-3 py-2 font-medium">商品快照</th>
+                        <th className="px-2 py-2 font-medium">量</th>
+                        <th className="px-2 py-2 font-medium">單價</th>
+                        <th className="px-2 py-2 font-medium">折%</th>
+                        <th className="px-3 py-2 font-medium">未稅</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="text-sm">
-                  未稅 {formatTwd(inv.Subtotal)} + 稅 {formatTwd(inv.Tax_Amount)} ={" "}
-                  <strong>{formatTwd(inv.Total_Amount)}</strong>
+                    </thead>
+                    <tbody>
+                      {invLines.map((d) => (
+                        <tr
+                          key={d.Line_No}
+                          className="border-t border-[var(--border-soft)]"
+                        >
+                          <td className="px-3 py-2">
+                            {d.Product_Name_Snapshot}
+                            <span className="block text-[11px] text-[var(--muted)]">
+                              {d.Product_ID}
+                            </span>
+                          </td>
+                          <td className="px-2 py-2">{d.Qty}</td>
+                          <td className="px-2 py-2">{d.Unit_Price}</td>
+                          <td className="px-2 py-2">{d.Discount_Rate}</td>
+                          <td className="px-3 py-2">
+                            {formatTwd(d.Line_Amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-sm text-[var(--brand-deep)]">
+                  未稅 {formatTwd(inv.Subtotal)} ＋ 稅{" "}
+                  {formatTwd(inv.Tax_Amount)} ＝{" "}
+                  <span className="font-display text-lg">
+                    {formatTwd(inv.Total_Amount)}
+                  </span>
                 </p>
-                <p className="text-xs text-[var(--muted)]">
-                  DEMO 模擬憑證，不可對外當統一發票。成交快照鎖定，禁止由請款頁改價。
-                </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] pt-3">
                   {inv.Status === "Draft" && (
                     <>
                       <button
@@ -404,7 +563,11 @@ export default function ReceivablesPage() {
                         className="btn-primary"
                         data-week12="post-invoice"
                         disabled={!isAdmin}
-                        title={isAdmin ? undefined : "僅 Admin"}
+                        title={
+                          isAdmin
+                            ? "核對來源與金額後過帳並建立唯一 AR"
+                            : "僅 Admin 可過帳"
+                        }
                         onClick={() => postInv(inv.Invoice_ID)}
                       >
                         Admin 請款過帳 → 建 AR
@@ -419,10 +582,17 @@ export default function ReceivablesPage() {
                       >
                         作廢草稿
                       </button>
+                      {!isAdmin && (
+                        <span className="text-xs text-[var(--muted)]">
+                          目前為 Staff：製單完成，請切 Admin 核對過帳
+                        </span>
+                      )}
                     </>
                   )}
-                  {!isAdmin && inv.Status === "Draft" && (
-                    <span className="text-xs text-[var(--muted)]">切換 Admin 後可過帳</span>
+                  {inv.Status === "Posted" && (
+                    <p className="text-xs text-[var(--muted)]">
+                      已過帳鎖定：不可改金額／來源／日期（本週 Admin 亦拒絕）。
+                    </p>
                   )}
                 </div>
               </>
@@ -432,24 +602,31 @@ export default function ReceivablesPage() {
       )}
 
       {tab === "ar" && (
-        <section className="space-y-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-          <h2 className="font-display text-lg text-[var(--brand-deep)]">應收對帳</h2>
-          <p className="text-xs text-[var(--muted)]">
-            Paid／Balance 由有效銷帳計算；逾期＝Balance&gt;0 且 Due_Date &lt; As_Of（到期當日不算）。
-          </p>
+        <section className="surface-panel space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg text-[var(--brand-deep)]">
+                應收對帳
+              </h2>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                Paid／Balance 由有效銷帳計算；逾期＝餘額&gt;0 且 Due_Date &lt;
+                As_Of（到期當日不算）。
+              </p>
+            </div>
+          </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[760px] text-left text-sm">
               <thead>
-                <tr className="border-b border-[var(--border)] text-[var(--muted)]">
-                  <th className="py-2">AR</th>
-                  <th>請款</th>
-                  <th>客戶</th>
-                  <th>原額</th>
-                  <th>已沖</th>
-                  <th>未收</th>
-                  <th>到期</th>
-                  <th>逾期天</th>
-                  <th>狀態</th>
+                <tr className="border-b border-[var(--border)] text-[11px] tracking-[0.04em] text-[var(--muted)]">
+                  <th className="py-2 pr-2 font-medium">AR</th>
+                  <th className="py-2 pr-2 font-medium">請款</th>
+                  <th className="py-2 pr-2 font-medium">客戶</th>
+                  <th className="py-2 pr-2 font-medium">原額</th>
+                  <th className="py-2 pr-2 font-medium">已沖</th>
+                  <th className="py-2 pr-2 font-medium">未收</th>
+                  <th className="py-2 pr-2 font-medium">到期</th>
+                  <th className="py-2 pr-2 font-medium">逾期</th>
+                  <th className="py-2 font-medium">狀態</th>
                 </tr>
               </thead>
               <tbody>
@@ -460,28 +637,51 @@ export default function ReceivablesPage() {
                   return (
                     <tr
                       key={ar.AR_ID}
-                      className={`cursor-pointer border-b border-[var(--border-soft)] ${
-                        selectedAr === ar.AR_ID ? "bg-[var(--brand-soft)]/35" : ""
+                      className={`cursor-pointer border-b border-[var(--border-soft)] transition hover:bg-[var(--brand-soft)]/25 ${
+                        selectedAr === ar.AR_ID
+                          ? "bg-[var(--brand-soft)]/40"
+                          : ""
                       }`}
-                      onClick={() => setSelectedAr(ar.AR_ID)}
+                      onClick={() => {
+                        setSelectedAr(ar.AR_ID);
+                        setTab("receipt");
+                      }}
                       data-week12={`ar-row-${ar.AR_ID}`}
                     >
-                      <td className="py-2 font-medium">{ar.AR_ID}</td>
-                      <td>{ar.Invoice_ID}</td>
-                      <td>{customerName(ar.Customer_ID)}</td>
-                      <td>{formatTwd(ar.Original_Amount)}</td>
-                      <td>{formatTwd(paid)}</td>
-                      <td>{formatTwd(bal)}</td>
-                      <td>{ar.Due_Date}</td>
-                      <td>{od || "—"}</td>
-                      <td>{arStatusLabelZh(ar.Status)}</td>
+                      <td className="py-2.5 pr-2 font-medium">{ar.AR_ID}</td>
+                      <td className="py-2.5 pr-2">{ar.Invoice_ID}</td>
+                      <td className="py-2.5 pr-2">
+                        {customerName(ar.Customer_ID)}
+                      </td>
+                      <td className="py-2.5 pr-2">
+                        {formatTwd(ar.Original_Amount)}
+                      </td>
+                      <td className="py-2.5 pr-2">{formatTwd(paid)}</td>
+                      <td className="py-2.5 pr-2 font-medium">
+                        {formatTwd(bal)}
+                      </td>
+                      <td className="py-2.5 pr-2">{ar.Due_Date}</td>
+                      <td className="py-2.5 pr-2">
+                        {od ? (
+                          <Pill tone="warn">{od} 天</Pill>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-2.5">
+                        <Pill tone={arTone(ar.Status)}>
+                          {arStatusLabelZh(ar.Status)}
+                        </Pill>
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
             {arItems.length === 0 && (
-              <p className="text-sm text-[var(--muted)]">尚無應收（請先請款過帳）。</p>
+              <p className="py-6 text-sm text-[var(--muted)]">
+                尚無應收（請先完成請款過帳）。
+              </p>
             )}
           </div>
         </section>
@@ -489,15 +689,18 @@ export default function ReceivablesPage() {
 
       {tab === "receipt" && (
         <div className="grid gap-5 lg:grid-cols-2">
-          <section className="space-y-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-            <h2 className="font-display text-lg text-[var(--brand-deep)]">建立收款草稿</h2>
-            <p className="text-xs text-[var(--muted)]">
-              明示：這不是銀行實際入帳。每張收款沖一張同客戶 TWD 應收；可分次。
-            </p>
+          <section className="surface-panel space-y-3 p-4 sm:p-5">
+            <h2 className="font-display text-lg text-[var(--brand-deep)]">
+              建立收款草稿
+            </h2>
+            <Notice kind="info">
+              這不是銀行實際入帳。每張收款沖一張同客戶 TWD
+              應收；Evidence_Ref 重複整單拒絕；可分次收款。
+            </Notice>
             <label className="block text-sm">
-              應收 AR
+              <span className="text-[var(--muted)]">應收 AR</span>
               <select
-                className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-2"
+                className="field mt-1 w-full"
                 value={selectedAr ?? ""}
                 onChange={(e) => setSelectedAr(e.target.value || null)}
                 data-week12="receipt-ar"
@@ -512,37 +715,40 @@ export default function ReceivablesPage() {
                   ))}
               </select>
             </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="text-[var(--muted)]">金額</span>
+                <input
+                  className="field mt-1 w-full"
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  data-week12="receipt-amount"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-[var(--muted)]">收款日</span>
+                <input
+                  type="date"
+                  className="field mt-1 w-full"
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                />
+              </label>
+            </div>
             <label className="block text-sm">
-              金額
+              <span className="text-[var(--muted)]">Evidence_Ref（唯一）</span>
               <input
-                className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-2"
-                value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value)}
-                data-week12="receipt-amount"
-              />
-            </label>
-            <label className="block text-sm">
-              收款日
-              <input
-                type="date"
-                className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-2"
-                value={payDate}
-                onChange={(e) => setPayDate(e.target.value)}
-              />
-            </label>
-            <label className="block text-sm">
-              Evidence_Ref
-              <input
-                className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-2"
+                className="field mt-1 w-full"
                 value={evidence}
                 onChange={(e) => setEvidence(e.target.value)}
                 data-week12="evidence-ref"
+                placeholder="DEMO-PAY-001"
               />
             </label>
             <label className="block text-sm">
-              核對說明
+              <span className="text-[var(--muted)]">核對說明</span>
               <input
-                className="mt-1 w-full rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-2"
+                className="field mt-1 w-full"
                 value={evidenceNote}
                 onChange={(e) => setEvidenceNote(e.target.value)}
               />
@@ -557,30 +763,38 @@ export default function ReceivablesPage() {
             </button>
           </section>
 
-          <section className="space-y-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--paper)]/60 p-4">
-            <h2 className="font-display text-lg text-[var(--brand-deep)]">收款清單</h2>
+          <section className="surface-panel space-y-3 p-4 sm:p-5">
+            <h2 className="font-display text-lg text-[var(--brand-deep)]">
+              收款清單
+            </h2>
             <ul className="space-y-2">
               {[...receipts]
                 .sort((a, b) => b.Receipt_ID.localeCompare(a.Receipt_ID))
                 .map((r) => {
-                  const alloc = allocations.find((a) => a.Receipt_ID === r.Receipt_ID);
+                  const alloc = allocations.find(
+                    (a) => a.Receipt_ID === r.Receipt_ID,
+                  );
                   return (
                     <li
                       key={r.Receipt_ID}
-                      className="rounded border border-[var(--border-soft)] px-3 py-2 text-sm"
+                      className="rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--paper)]/60 px-3 py-2.5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="font-medium">
-                            {r.Receipt_ID} · {receiptStatusLabelZh(r.Status)}
-                          </p>
-                          <p className="text-xs text-[var(--muted)]">
-                            {r.Receipt_Date} · {formatTwd(r.Amount)} · {r.Evidence_Ref}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{r.Receipt_ID}</span>
+                            <Pill tone={rcpTone(r.Status)}>
+                              {receiptStatusLabelZh(r.Status)}
+                            </Pill>
+                          </div>
+                          <p className="mt-1 text-xs text-[var(--muted)]">
+                            {r.Receipt_Date} · {formatTwd(r.Amount)} ·{" "}
+                            <span className="font-mono">{r.Evidence_Ref}</span>
                             {alloc ? ` → ${alloc.AR_ID}` : ""}
                           </p>
                         </div>
                         {r.Status === "Draft" && (
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
                               className="btn-primary text-sm"
@@ -615,14 +829,22 @@ export default function ReceivablesPage() {
       )}
 
       {tab === "audit" && (
-        <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-          <h2 className="font-display text-lg text-[var(--brand-deep)]">Finance_Audit</h2>
-          <ul className="mt-3 max-h-[420px] space-y-2 overflow-auto text-sm">
+        <section className="surface-panel p-4 sm:p-5">
+          <h2 className="font-display text-lg text-[var(--brand-deep)]">
+            Finance_Audit
+          </h2>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Before／After · Reason · Actor · Role — 製單與核對歷程完整保留。
+          </p>
+          <ul className="mt-3 max-h-[440px] space-y-2 overflow-auto">
             {[...financeAudits]
               .sort((a, b) => b.At.localeCompare(a.At))
               .map((a) => (
-                <li key={a.Audit_ID} className="rounded border border-[var(--border-soft)] px-3 py-2">
-                  <p className="font-medium">
+                <li
+                  key={a.Audit_ID}
+                  className="rounded-[var(--radius-sm)] border border-[var(--border-soft)] px-3 py-2 text-sm"
+                >
+                  <p className="font-medium text-[var(--brand-deep)]">
                     {a.Audit_ID} · {a.Doc_Type}/{a.Doc_ID} · {a.Action}
                   </p>
                   <p className="text-xs text-[var(--muted)]">
@@ -632,7 +854,7 @@ export default function ReceivablesPage() {
                 </li>
               ))}
             {financeAudits.length === 0 && (
-              <li className="text-[var(--muted)]">尚無稽核紀錄。</li>
+              <li className="text-sm text-[var(--muted)]">尚無稽核紀錄。</li>
             )}
           </ul>
         </section>
