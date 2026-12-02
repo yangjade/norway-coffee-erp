@@ -2,6 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { Week8Acceptance } from "@/components/Week8Acceptance";
+import { Week10Acceptance } from "@/components/Week10Acceptance";
+import { Week11Acceptance } from "@/components/Week11Acceptance";
+import { Week12Acceptance } from "@/components/Week12Acceptance";
+import { WeekTAcceptance } from "@/components/WeekTAcceptance";
 import { useApp } from "@/lib/app-context";
 import { BASE_DATE } from "@/lib/sample-data";
 
@@ -37,18 +42,12 @@ const WEEK6_ACTIONS: {
   },
 ];
 
-const WEEK812_ACTIONS: {
+const WEEK1012_ACTIONS: {
   key: string;
   label: string;
   hint: string;
   tone: "brand" | "accent" | "danger" | "neutral";
 }[] = [
-  {
-    key: "goto-q2o",
-    label: "報價轉訂單",
-    hint: "Accepted Q003 → Sales_Order",
-    tone: "brand",
-  },
   {
     key: "goto-shipping",
     label: "打開出貨",
@@ -58,7 +57,7 @@ const WEEK812_ACTIONS: {
   {
     key: "goto-inventory",
     label: "打開庫存",
-    hint: "On_Hand · 出貨扣庫",
+    hint: "現有／保留／可用 · 警示",
     tone: "neutral",
   },
   {
@@ -107,7 +106,7 @@ const EXTRA_ACTIONS: {
   hint: string;
   tone: "brand" | "accent" | "danger" | "neutral";
 }[] = [
-  { key: "reset", label: "恢復完整樣本（12）", hint: "含停用 C011；寫入本機", tone: "accent" },
+  { key: "reset", label: "恢復完整樣本", hint: "含擴充分頁資料量；寫入本機", tone: "accent" },
   { key: "cancel", label: "取消 SO002", hint: "KPI 應變 2／7,200／待出貨 2", tone: "brand" },
   { key: "clear", label: "清空訂單", hint: "客戶總數不變，訂單指標歸零", tone: "neutral" },
   { key: "fail", label: "載入失敗", hint: "與無資料／無權限分開顯示", tone: "danger" },
@@ -115,7 +114,7 @@ const EXTRA_ACTIONS: {
   { key: "toggle", label: "呼叫啟用修改", hint: "切換 U002 啟用（測第三層）", tone: "accent" },
 ];
 
-export function ClassroomSim() {
+export function ClassroomSim({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const panelId = useId();
   const {
@@ -129,6 +128,7 @@ export function ClassroomSim() {
     tryForceCreditLimit,
     tryForceProductPrice,
     tryForceAcceptQuote,
+    switchUser,
     customers,
     users,
     products,
@@ -175,8 +175,8 @@ export function ClassroomSim() {
         break;
       case "cancel":
         setSimLoadError(false);
-        setOrderStatus("SO002", "已取消");
-        flash(key, "已取消 SO002 → 請回首頁看 KPI（應為 2 筆／7,200 元／待出貨 2）");
+        setOrderStatus("SO002", "Cancelled");
+        flash(key, "已取消 SO002（第 8 週 Cancelled）");
         break;
       case "clear":
         setSimLoadError(false);
@@ -210,15 +210,15 @@ export function ClassroomSim() {
       case "credit": {
         const before =
           customers.find((c) => c.Customer_ID === "C002")?.Credit_Limit ?? 0;
+        // T08：強制以 Staff 身分測越權（不依賴側欄目前角色）
+        switchUser("U002");
         const result = tryForceCreditLimit("C002", 50000);
-        const after =
-          result.customer?.Credit_Limit ??
-          customers.find((c) => c.Customer_ID === "C002")?.Credit_Limit ??
-          before;
+        const after = result.customer?.Credit_Limit ?? before;
+        switchUser("U001");
         flash(
           key,
           result.ok
-            ? `不應成功：額度已變 ${after}（目前角色 ${currentUser.Role}）`
+            ? `不應成功：額度已變 ${after}`
             : `已阻擋：${result.message}（呼叫前 ${before}；目前仍 ${after}；Staff 應為 20000）`,
         );
         break;
@@ -232,7 +232,24 @@ export function ClassroomSim() {
         router.push("/quotations/");
         break;
       case "goto-q2o":
-        flash(key, "導向報價轉訂單（第 8 週）");
+        flash(key, "導向報價轉訂單（第 8 週：交期 Delivery_Date）");
+        router.push("/quote-to-order/");
+        break;
+      case "goto-orders-w8":
+        flash(key, "導向訂單列表（交期欄＋狀態機）");
+        router.push("/orders/");
+        break;
+      case "w8-guard-hint":
+        flash(
+          key,
+          "守衛：僅 Accepted；停用客戶／明細停用商品拒轉；同一 Quote_ID 不可重複轉單。詳見／quote-to-order／。",
+        );
+        break;
+      case "goto-acceptance-w8":
+        flash(
+          key,
+          "第 8 週路徑：驗收區 → 報價轉訂單（選交期）→ 訂單詳情看交期／改狀態。本週不扣庫、不建應收。",
+        );
         router.push("/quote-to-order/");
         break;
       case "goto-shipping":
@@ -250,15 +267,14 @@ export function ClassroomSim() {
       case "staff-price": {
         const before =
           products.find((p) => p.Product_ID === "P002")?.List_Price ?? 0;
+        switchUser("U002");
         const result = tryForceProductPrice("P002", 9999);
-        const after =
-          result.product?.List_Price ??
-          products.find((p) => p.Product_ID === "P002")?.List_Price ??
-          before;
+        const after = result.product?.List_Price ?? before;
+        switchUser("U001");
         flash(
           key,
           result.ok
-            ? `不應成功：List_Price 已變 ${after}（角色 ${currentUser.Role}）`
+            ? `不應成功：List_Price 已變 ${after}`
             : `已阻擋改價：${result.message}（前 ${before}；仍 ${after}）`,
         );
         break;
@@ -272,7 +288,9 @@ export function ClassroomSim() {
           break;
         }
         const before = q.Status;
+        switchUser("U002");
         const result = tryForceAcceptQuote(q.Quote_ID);
+        switchUser("U001");
         flash(
           key,
           result.ok
@@ -288,41 +306,55 @@ export function ClassroomSim() {
     <section
       id="classroom-acceptance"
       aria-label="課堂資料與驗收工具"
-      className="animate-rise-4 overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-white shadow-[var(--shadow-lift)]"
+      className={`overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-white shadow-[var(--shadow-lift)] ${
+        embedded ? "" : "animate-rise-4"
+      }`}
     >
-      <button
-        type="button"
-        className="relative flex w-full items-start gap-3 border-b border-[var(--border)] bg-[var(--brand)] px-4 py-4 text-left text-[var(--surface)] sm:px-5"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[linear-gradient(90deg,transparent,var(--accent-bright),transparent)]"
-          aria-hidden
-        />
-        <div className="min-w-0 flex-1">
-          <p className="eyebrow text-[rgba(240,230,207,0.85)]">
-            Norway Coffee · 驗收區
-          </p>
-          <h2 className="font-display mt-1.5 text-lg font-semibold tracking-wide sm:text-xl">
+      {embedded ? (
+        <div className="border-b border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 sm:px-5">
+          <p className="text-sm font-medium text-[var(--brand-deep)]">
             課堂資料與驗收工具
-          </h2>
-          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-white/78">
-            挪威的咖啡教學模擬：按鈕會真正改資料並同步首頁 KPI／客戶列表（本機
-            localStorage）。非正式登入，不能當正式資安證據。
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+            按鈕會真正改本機資料並同步 KPI／列表。非正式登入，不能當正式資安證據。
+            目前：{persistLabel}
           </p>
         </div>
-        <span
-          className="mt-1 shrink-0 text-lg text-[rgba(240,230,207,0.9)] transition-transform duration-200"
-          style={{ transform: open ? "rotate(0deg)" : "rotate(-90deg)" }}
-          aria-hidden
+      ) : (
+        <button
+          type="button"
+          className="relative flex w-full items-start gap-3 border-b border-[var(--border)] bg-[var(--brand)] px-4 py-4 text-left text-[var(--surface)] sm:px-5"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((v) => !v)}
         >
-          ▼
-        </span>
-      </button>
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[linear-gradient(90deg,transparent,var(--accent-bright),transparent)]"
+            aria-hidden
+          />
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow text-[rgba(240,230,207,0.85)]">
+              Norway Coffee · 驗收區
+            </p>
+            <h2 className="font-display mt-1.5 text-lg font-semibold tracking-wide sm:text-xl">
+              課堂資料與驗收工具
+            </h2>
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-white/78">
+              挪威的咖啡教學模擬：按鈕會真正改資料並同步首頁 KPI／客戶列表（本機
+              localStorage）。非正式登入，不能當正式資安證據。
+            </p>
+          </div>
+          <span
+            className="mt-1 shrink-0 text-lg text-[rgba(240,230,207,0.9)] transition-transform duration-200"
+            style={{ transform: open ? "rotate(0deg)" : "rotate(-90deg)" }}
+            aria-hidden
+          >
+            ▼
+          </span>
+        </button>
+      )}
 
-      {open && (
+      {(embedded || open) && (
         <div id={panelId}>
           <div className="grid gap-2.5 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
             {WEEK6_ACTIONS.map((a) => (
@@ -389,13 +421,23 @@ export function ClassroomSim() {
             ))}
           </div>
 
+          <WeekTAcceptance />
+
+          <Week8Acceptance />
+
+          <Week10Acceptance />
+
+          <Week11Acceptance />
+
+          <Week12Acceptance />
+
           <div className="border-t border-[var(--border)] px-4 pb-1 pt-3 sm:px-5">
             <p className="text-[11px] font-medium tracking-[0.08em] text-[var(--brand)]">
-              第 8／10／12 週 · 轉單／庫存／應收
+              第 10／11／12 週 · 庫存／出貨／發票應收
             </p>
           </div>
           <div className="grid gap-2.5 p-4 pt-2 sm:grid-cols-2 sm:p-5 sm:pt-2 lg:grid-cols-3">
-            {WEEK812_ACTIONS.map((a) => (
+            {WEEK1012_ACTIONS.map((a) => (
               <button
                 key={a.key}
                 type="button"
@@ -408,11 +450,11 @@ export function ClassroomSim() {
                       ? "border-[var(--accent)]/30 bg-[var(--accent-soft)]/45 hover:border-[var(--accent)]"
                       : a.tone === "danger"
                         ? "border-[var(--danger-border)] bg-[var(--danger-bg)] hover:border-[var(--danger)]/45"
-                        : "border-[var(--border)] bg-[var(--linen)]/50 hover:border-[var(--brand)]/35"
+                        : "border-[var(--linen)]/50 hover:border-[var(--brand)]/35"
                 }`}
               >
                 <span className="text-[11px] tracking-[0.08em] text-[var(--muted)]">
-                  W8–12
+                  W10–12
                 </span>
                 <span className="mt-1 block text-sm font-semibold text-[var(--brand-deep)]">
                   {a.label}
@@ -451,7 +493,8 @@ export function ClassroomSim() {
                   ；統計基準日 {BASE_DATE}
                 </li>
                 <li>
-                  第 8／10／12 週：報價轉訂單、On_Hand 扣庫、應收收款（非營所稅）
+                  第 8 週：Accepted→轉單＋Delivery_Date＋訂單狀態；第 10／12
+                  週才扣庫／應收
                 </li>
               </ul>
             </div>
@@ -516,7 +559,7 @@ export function ClassroomSim() {
               教學資料存於本機 localStorage（norway-coffee-erp-demo-v4）。
             </p>
             <p className="mt-1">
-              已建置：第 7 週商品／報價（搜尋／狀態／列印）· 第 8 週報價轉訂單 · 第
+              已建置：第 7 週商品／報價 · 第 8 週報價轉訂單／交期／訂單狀態 · 第
               10 週庫存 · 第 11 週出貨揀貨 · 第 12 週應收。不做採購／生產／營所稅。
             </p>
           </div>

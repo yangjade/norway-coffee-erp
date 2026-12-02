@@ -10,6 +10,11 @@ import type {
   SalesOrderDetail,
   StockMove,
 } from "./types";
+import {
+  buildExtraCustomers,
+  buildExtraProducts,
+  buildVolumeDocuments,
+} from "./sample-data-volume";
 
 /** 統計基準日（Asia/Taipei）— KPI 必須由此計算，不可寫死 */
 export const BASE_DATE = "2026-10-13";
@@ -224,8 +229,9 @@ export const products: Product[] = [
     List_Price: 600,
     Cost: 300,
     On_Hand: 58,
+    Safety_Stock: 8,
     Is_Active: true,
-    Description: "果香日曬處理",
+    Description: "果香日曬處理（第10週對等 T001）",
   },
   {
     Product_ID: "P003",
@@ -315,6 +321,18 @@ export const products: Product[] = [
     Is_Active: false,
     Description: "已下架季節款；不可入新報價",
   },
+  {
+    Product_ID: "P011",
+    Product_Name: "峽灣小罐精品粉",
+    Category: "咖啡豆",
+    Unit: "罐",
+    List_Price: 300,
+    Cost: 140,
+    On_Hand: 90,
+    Safety_Stock: 3,
+    Is_Active: true,
+    Description: "第 8／10 週案例對等 T002（單價 300）",
+  },
 ];
 
 /** 報價種子：覆蓋 Draft／Sent／Accepted；明細 Unit_Price 為快照 */
@@ -375,9 +393,69 @@ export const initialQuotations: Quotation[] = [
     Subtotal: 4400,
     Tax_Amount: 210,
     Total: 4410,
-    Notes: "極光餐飲已接受",
+    Notes: "極光餐飲已接受 · 第 8 週轉單示範（尚未轉訂單）",
     Created_At: "2026-10-10T02:00:00.000Z",
     Updated_At: "2026-10-12T08:00:00.000Z",
+  },
+  {
+    Quote_ID: "Q005",
+    Customer_ID: "C002",
+    Quote_Date: "2026-10-28",
+    Valid_Until: "2026-11-11",
+    Status: "Accepted",
+    Discount_Amount: 0,
+    Tax_Rate: 0.05,
+    Subtotal: 3600,
+    Tax_Amount: 180,
+    Total: 3780,
+    Notes: "備用 Accepted（已逾期於 W8 業務日 11/18，測 06）",
+    Created_At: "2026-10-28T02:00:00.000Z",
+    Updated_At: "2026-10-29T04:00:00.000Z",
+  },
+  {
+    Quote_ID: "QT-20261118-001",
+    Customer_ID: "C001",
+    Quote_Date: "2026-11-18",
+    Valid_Until: "2026-11-25",
+    Status: "Accepted",
+    Discount_Amount: 0,
+    Tax_Rate: 0.05,
+    Subtotal: 7200,
+    Tax_Amount: 360,
+    Total: 7560,
+    Notes: "第 8 週正式案例：對等 T001×10@600−10% + T002×6@300",
+    Created_At: "2026-11-18T02:00:00.000Z",
+    Updated_At: "2026-11-18T04:00:00.000Z",
+  },
+  {
+    Quote_ID: "QT-20261118-002",
+    Customer_ID: "C001",
+    Quote_Date: "2026-11-18",
+    Valid_Until: "2026-11-25",
+    Status: "Accepted",
+    Discount_Amount: 0,
+    Tax_Rate: 0.05,
+    Subtotal: 7500,
+    Tax_Amount: 375,
+    Total: 7875,
+    Notes: "第 10 週 SO-B：P002×12 + P011×1",
+    Created_At: "2026-11-18T02:00:00.000Z",
+    Updated_At: "2026-11-18T04:00:00.000Z",
+  },
+  {
+    Quote_ID: "QW8-EXP",
+    Customer_ID: "C001",
+    Quote_Date: "2026-11-10",
+    Valid_Until: "2026-11-17",
+    Status: "Accepted",
+    Discount_Amount: 0,
+    Tax_Rate: 0.05,
+    Subtotal: 600,
+    Tax_Amount: 30,
+    Total: 630,
+    Notes: "第 8 週測 06：已接受但逾期",
+    Created_At: "2026-11-10T02:00:00.000Z",
+    Updated_At: "2026-11-10T02:00:00.000Z",
   },
 ];
 
@@ -457,30 +535,126 @@ export const initialQuotationDetails: QuotationDetail[] = [
     Unit_Price: 380,
     Line_Amount: 1140,
   },
+  // Q005 Accepted 備用：P001×2@1800 = 3600；稅 180；總 3780
+  {
+    Quote_ID: "Q005",
+    Line_No: 1,
+    Product_ID: "P001",
+    Product_Name_Snapshot: "挪威淺焙精品豆",
+    Qty: 2,
+    Unit_Price: 1800,
+    Line_Amount: 3600,
+  },
+  // 第 8 週案例：P002×10@600 折扣10% = 5400；P011×6@300 = 1800
+  {
+    Quote_ID: "QT-20261118-001",
+    Line_No: 1,
+    Product_ID: "P002",
+    Product_Name_Snapshot: "日曬耶加雪菲",
+    Unit_Snapshot: "包",
+    Qty: 10,
+    Unit_Price: 600,
+    Discount_Rate: 10,
+    Line_Amount: 5400,
+  },
+  {
+    Quote_ID: "QT-20261118-001",
+    Line_No: 2,
+    Product_ID: "P011",
+    Product_Name_Snapshot: "峽灣小罐精品粉",
+    Unit_Snapshot: "罐",
+    Qty: 6,
+    Unit_Price: 300,
+    Discount_Rate: 0,
+    Line_Amount: 1800,
+  },
+  {
+    Quote_ID: "QT-20261118-002",
+    Line_No: 1,
+    Product_ID: "P002",
+    Product_Name_Snapshot: "日曬耶加雪菲",
+    Unit_Snapshot: "包",
+    Qty: 12,
+    Unit_Price: 600,
+    Discount_Rate: 0,
+    Line_Amount: 7200,
+  },
+  {
+    Quote_ID: "QT-20261118-002",
+    Line_No: 2,
+    Product_ID: "P011",
+    Product_Name_Snapshot: "峽灣小罐精品粉",
+    Unit_Snapshot: "罐",
+    Qty: 1,
+    Unit_Price: 300,
+    Discount_Rate: 0,
+    Line_Amount: 300,
+  },
+  {
+    Quote_ID: "QW8-EXP",
+    Line_No: 1,
+    Product_ID: "P002",
+    Product_Name_Snapshot: "日曬耶加雪菲",
+    Unit_Snapshot: "包",
+    Qty: 1,
+    Unit_Price: 600,
+    Discount_Rate: 0,
+    Line_Amount: 600,
+  },
 ];
 
 
-/** 可變動的訂單狀態（供教學測試）；金額仍由明細推導核對 */
+/** 樣本訂單：第 8 週 Draft／Confirmed／Cancelled；出貨以 Stock_Deducted 標示 */
 export const initialOrders: SalesOrder[] = [
   {
     Order_ID: "SO001",
     Order_Date: "2026-10-13",
     Customer_ID: "C001",
-    Order_Status: "處理中",
+    Order_Status: "Confirmed",
+    Requested_Date: "2026-10-20",
+    Promised_Date: "2026-10-20",
+    Delivery_Agreed: true,
+    Delivery_Date: "2026-10-20",
+    Ship_To_Name: "北歐生活館",
+    Ship_To_Address: "台北市教學路 100 號",
+    Payment_Terms_Snapshot: "匯款後出貨",
+    Subtotal: 4200,
+    Tax_Rate: 0.05,
+    Tax_Amount: 0,
     Total_Amount: 4200,
   },
   {
     Order_ID: "SO002",
     Order_Date: "2026-10-13",
     Customer_ID: "C002",
-    Order_Status: "待確認",
+    Order_Status: "Draft",
+    Requested_Date: "2026-10-22",
+    Promised_Date: "2026-10-22",
+    Delivery_Agreed: false,
+    Delivery_Date: "2026-10-22",
+    Ship_To_Name: "峽灣咖啡廳",
+    Ship_To_Address: "台北市示範路 2 號",
+    Payment_Terms_Snapshot: "月結30天",
+    Subtotal: 1800,
+    Tax_Rate: 0.05,
+    Tax_Amount: 0,
     Total_Amount: 1800,
   },
   {
     Order_ID: "SO003",
     Order_Date: "2026-10-13",
     Customer_ID: "C003",
-    Order_Status: "已出貨",
+    Order_Status: "Confirmed",
+    Requested_Date: "2026-10-18",
+    Promised_Date: "2026-10-18",
+    Delivery_Agreed: true,
+    Delivery_Date: "2026-10-18",
+    Ship_To_Name: "松林企業餐飲",
+    Ship_To_Address: "新北市示範路 3 號",
+    Payment_Terms_Snapshot: "匯款後出貨",
+    Subtotal: 3000,
+    Tax_Rate: 0.05,
+    Tax_Amount: 0,
     Total_Amount: 3000,
     Stock_Deducted: true,
   },
@@ -488,14 +662,35 @@ export const initialOrders: SalesOrder[] = [
     Order_ID: "SO004",
     Order_Date: "2026-10-13",
     Customer_ID: "C004",
-    Order_Status: "已取消",
+    Order_Status: "Cancelled",
+    Requested_Date: "2026-10-21",
+    Promised_Date: "2026-10-21",
+    Delivery_Agreed: false,
+    Delivery_Date: "2026-10-21",
+    Ship_To_Name: "極光選豆小站",
+    Ship_To_Address: "台中市示範路 4 號",
+    Payment_Terms_Snapshot: "現結",
+    Subtotal: 2400,
+    Tax_Rate: 0.05,
+    Tax_Amount: 0,
     Total_Amount: 2400,
+    Cancel_Reason: "客戶取消示範",
   },
   {
     Order_ID: "SO005",
     Order_Date: "2026-10-12",
     Customer_ID: "C005",
-    Order_Status: "處理中",
+    Order_Status: "Confirmed",
+    Requested_Date: "2026-10-19",
+    Promised_Date: "2026-10-19",
+    Delivery_Agreed: true,
+    Delivery_Date: "2026-10-19",
+    Ship_To_Name: "森林辦公咖啡",
+    Ship_To_Address: "高雄市示範路 5 號",
+    Payment_Terms_Snapshot: "匯款後出貨",
+    Subtotal: 1600,
+    Tax_Rate: 0.05,
+    Tax_Amount: 0,
     Total_Amount: 1600,
   },
 ];
@@ -505,64 +700,78 @@ export const orderDetails: SalesOrderDetail[] = [
     Detail_ID: "D001",
     Order_ID: "SO001",
     Product_ID: "P001",
+    Product_Name_Snapshot: "挪威淺焙精品豆",
+    Unit_Snapshot: "包",
     Qty: 2,
     Unit_Price: 1800,
-    Discount: 1,
-    Subtotal: 3600,
+    Discount_Rate: 0,
+    Line_Amount: 3600,
   },
   {
     Detail_ID: "D002",
     Order_ID: "SO001",
     Product_ID: "P002",
+    Product_Name_Snapshot: "日曬耶加雪菲",
+    Unit_Snapshot: "包",
     Qty: 1,
     Unit_Price: 600,
-    Discount: 1,
-    Subtotal: 600,
+    Discount_Rate: 0,
+    Line_Amount: 600,
   },
   {
     Detail_ID: "D003",
     Order_ID: "SO002",
     Product_ID: "P001",
+    Product_Name_Snapshot: "挪威淺焙精品豆",
+    Unit_Snapshot: "包",
     Qty: 1,
     Unit_Price: 1800,
-    Discount: 1,
-    Subtotal: 1800,
+    Discount_Rate: 0,
+    Line_Amount: 1800,
   },
   {
     Detail_ID: "D004",
     Order_ID: "SO003",
     Product_ID: "P001",
+    Product_Name_Snapshot: "挪威淺焙精品豆",
+    Unit_Snapshot: "包",
     Qty: 1,
     Unit_Price: 1800,
-    Discount: 1,
-    Subtotal: 1800,
+    Discount_Rate: 0,
+    Line_Amount: 1800,
   },
   {
     Detail_ID: "D005",
     Order_ID: "SO003",
     Product_ID: "P002",
+    Product_Name_Snapshot: "日曬耶加雪菲",
+    Unit_Snapshot: "包",
     Qty: 2,
     Unit_Price: 600,
-    Discount: 1,
-    Subtotal: 1200,
+    Discount_Rate: 0,
+    Line_Amount: 1200,
   },
   {
     Detail_ID: "D006",
     Order_ID: "SO004",
     Product_ID: "P003",
+    Product_Name_Snapshot: "冷萃濃縮液",
+    Unit_Snapshot: "瓶",
     Qty: 3,
     Unit_Price: 800,
-    Discount: 1,
-    Subtotal: 2400,
+    Discount_Rate: 0,
+    Line_Amount: 2400,
   },
   {
     Detail_ID: "D007",
     Order_ID: "SO005",
     Product_ID: "P003",
+    Product_Name_Snapshot: "冷萃濃縮液",
+    Unit_Snapshot: "瓶",
     Qty: 2,
     Unit_Price: 800,
-    Discount: 1,
-    Subtotal: 1600,
+    Discount_Rate: 0,
+    Line_Amount: 1600,
   },
 ];
 
@@ -608,6 +817,44 @@ export const initialReceivables: Receivable[] = [
 ];
 
 export const initialPayments: Payment[] = [];
+
+/** 第 6 週基準：擴充前凍結 SO001–SO005（供 loadBaseline／T01–T12） */
+export const baselineOrders: SalesOrder[] = initialOrders.map((o) => ({ ...o }));
+export const baselineOrderDetails: SalesOrderDetail[] = orderDetails.map((d) => ({
+  ...d,
+}));
+
+/** 擴充至可分頁體量（客戶／商品／訂單／報價／應收） */
+customers.push(...buildExtraCustomers(customers));
+products.push(...buildExtraProducts(products));
+
+const volumeDocs = buildVolumeDocuments({
+  customers,
+  products,
+  baseOrders: initialOrders,
+  baseOrderDetails: orderDetails,
+  baseQuotes: initialQuotations,
+  baseQuoteDetails: initialQuotationDetails,
+  baseReceivables: initialReceivables,
+  basePayments: initialPayments,
+  baseMoves: initialStockMoves,
+  baseDate: BASE_DATE,
+});
+
+initialOrders.length = 0;
+initialOrders.push(...volumeDocs.orders);
+orderDetails.length = 0;
+orderDetails.push(...volumeDocs.orderDetails);
+initialQuotations.length = 0;
+initialQuotations.push(...volumeDocs.quotations);
+initialQuotationDetails.length = 0;
+initialQuotationDetails.push(...volumeDocs.quotationDetails);
+initialReceivables.length = 0;
+initialReceivables.push(...volumeDocs.receivables);
+initialPayments.length = 0;
+initialPayments.push(...volumeDocs.payments);
+initialStockMoves.length = 0;
+initialStockMoves.push(...volumeDocs.stockMoves);
 
 export function customerName(id: string): string {
   return customers.find((c) => c.Customer_ID === id)?.Customer_Name ?? id;
