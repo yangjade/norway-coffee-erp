@@ -49,9 +49,15 @@ function isYmd(s: string): boolean {
 }
 
 function parsePositiveInt(raw: number | string): number | null {
-  const n =
-    typeof raw === "number" ? raw : Number.parseInt(String(raw).trim(), 10);
-  if (!Number.isInteger(n) || n <= 0) return null;
+  if (typeof raw === "number") {
+    if (!Number.isInteger(raw) || raw <= 0) return null;
+    return raw;
+  }
+  const s = String(raw).trim();
+  // 拒絕小數／科學記號；只接受正整數字串
+  if (!/^[1-9]\d*$/.test(s)) return null;
+  const n = Number.parseInt(s, 10);
+  if (!Number.isSafeInteger(n) || n <= 0) return null;
   return n;
 }
 

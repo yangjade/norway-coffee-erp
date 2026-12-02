@@ -97,6 +97,9 @@ export default function ReceivablesPage() {
   const [evidenceNote, setEvidenceNote] = useState(
     "模擬匯款核對：部分收款 3,000",
   );
+  const [q, setQ] = useState("");
+  const [statusF, setStatusF] = useState<string>("全部");
+  const [overdueOnly, setOverdueOnly] = useState(false);
 
   const kpi = useMemo(
     () => financeKpi(asOf),
@@ -128,6 +131,64 @@ export default function ReceivablesPage() {
     }),
     [invoices, arItems, receipts],
   );
+
+  const needle = q.trim().toLowerCase();
+
+  const filteredInvoices = useMemo(() => {
+    return [...invoices]
+      .filter((i) => (statusF === "全部" ? true : i.Status === statusF))
+      .filter((i) => {
+        if (!needle) return true;
+        return (
+          i.Invoice_ID.toLowerCase().includes(needle) ||
+          i.Shipment_ID.toLowerCase().includes(needle) ||
+          i.Order_ID.toLowerCase().includes(needle) ||
+          customerName(i.Customer_ID).toLowerCase().includes(needle)
+        );
+      })
+      .sort((a, b) => b.Invoice_ID.localeCompare(a.Invoice_ID));
+  }, [invoices, statusF, needle, customerName]);
+
+  const filteredAr = useMemo(() => {
+    return [...arItems]
+      .filter((a) => {
+        if (statusF === "全部") return true;
+        if (statusF === "Open" || statusF === "Partial" || statusF === "Paid" || statusF === "Void") {
+          return a.Status === statusF;
+        }
+        return true;
+      })
+      .filter((a) => {
+        const bal = arBalance(a.AR_ID, asOf);
+        if (overdueOnly) {
+          return bal > 0 && overdueDays(a.Due_Date, asOf) > 0;
+        }
+        return true;
+      })
+      .filter((a) => {
+        if (!needle) return true;
+        return (
+          a.AR_ID.toLowerCase().includes(needle) ||
+          a.Invoice_ID.toLowerCase().includes(needle) ||
+          customerName(a.Customer_ID).toLowerCase().includes(needle)
+        );
+      })
+      .sort((a, b) => a.Due_Date.localeCompare(b.Due_Date));
+  }, [arItems, statusF, overdueOnly, needle, customerName, arBalance, asOf]);
+
+  const filteredReceipts = useMemo(() => {
+    return [...receipts]
+      .filter((r) => (statusF === "全部" ? true : r.Status === statusF))
+      .filter((r) => {
+        if (!needle) return true;
+        return (
+          r.Receipt_ID.toLowerCase().includes(needle) ||
+          r.Evidence_Ref.toLowerCase().includes(needle) ||
+          customerName(r.Customer_ID).toLowerCase().includes(needle)
+        );
+      })
+      .sort((a, b) => b.Receipt_ID.localeCompare(a.Receipt_ID));
+  }, [receipts, statusF, needle, customerName]);
 
   function note(ok: boolean, msg: string) {
     setFlash(ok ? msg : null);
@@ -323,9 +384,18 @@ export default function ReceivablesPage() {
             {formatTwd(kpi.endingBalance)}
           </p>
         </div>
-        <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+        <button
+          type="button"
+          className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left transition hover:border-[var(--brand)]/35"
+          onClick={() => {
+            setOverdueOnly(true);
+            setTab("ar");
+          }}
+          data-week12="kpi-overdue"
+          title="查看逾期未收明細"
+        >
           <p className="text-[11px] tracking-[0.08em] text-[var(--muted)]">
-            逾期未收
+            逾期未收（點擊查看）
           </p>
           <p
             className={`mt-1 font-display text-xl ${
@@ -336,7 +406,7 @@ export default function ReceivablesPage() {
           >
             {formatTwd(kpi.overdueBalance)}
           </p>
-        </div>
+        </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -349,6 +419,45 @@ export default function ReceivablesPage() {
             onChange={(e) => setAsOf(e.target.value)}
             data-week12="as-of"
           />
+        </label>
+        <label className="inline-flex min-w-[10rem] flex-1 items-center gap-2 text-[var(--muted)] sm:max-w-xs">
+          搜尋
+          <input
+            className="field w-full py-1.5 text-sm"
+            placeholder="編號／客戶／Evidence_Ref"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            data-week12="search"
+          />
+        </label>
+        <label className="inline-flex items-center gap-2 text-[var(--muted)]">
+          狀態
+          <select
+            className="field py-1.5 text-sm"
+            value={statusF}
+            onChange={(e) => setStatusF(e.target.value)}
+            data-week12="status-filter"
+          >
+            <option value="全部">全部</option>
+            <option value="Draft">草稿</option>
+            <option value="Posted">已過帳</option>
+            <option value="Void">已作廢</option>
+            <option value="Open">未收</option>
+            <option value="Partial">部分收款</option>
+            <option value="Paid">已結清</option>
+          </select>
+        </label>
+        <label className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
+          <input
+            type="checkbox"
+            checked={overdueOnly}
+            onChange={(e) => {
+              setOverdueOnly(e.target.checked);
+              if (e.target.checked) setTab("ar");
+            }}
+            data-week12="overdue-only"
+          />
+          僅逾期未收
         </label>
         <span className="rounded-full border border-[var(--border-soft)] bg-[var(--paper)] px-3 py-1 text-xs">
           {currentUser.User_Name} · {currentUser.Role}
@@ -446,33 +555,38 @@ export default function ReceivablesPage() {
                 請款清單
               </h3>
               <ul className="mt-2 space-y-1.5">
-                {[...invoices]
-                  .sort((a, b) => b.Invoice_ID.localeCompare(a.Invoice_ID))
-                  .map((i) => (
-                    <li key={i.Invoice_ID}>
-                      <button
-                        type="button"
-                        className={`flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-left transition ${
-                          selectedInvoice === i.Invoice_ID
-                            ? "border-[var(--brand)]/40 bg-[var(--brand-soft)]/50"
-                            : "border-[var(--border-soft)] hover:border-[var(--brand)]/25"
-                        }`}
-                        onClick={() => setSelectedInvoice(i.Invoice_ID)}
-                      >
-                        <span>
-                          <span className="font-medium">{i.Invoice_ID}</span>
-                          <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
-                            {i.Shipment_ID} · {formatTwd(i.Total_Amount)}
-                          </span>
+                {filteredInvoices.map((i) => (
+                  <li key={i.Invoice_ID}>
+                    <button
+                      type="button"
+                      className={`flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-left transition ${
+                        selectedInvoice === i.Invoice_ID
+                          ? "border-[var(--brand)]/40 bg-[var(--brand-soft)]/50"
+                          : "border-[var(--border-soft)] hover:border-[var(--brand)]/25"
+                      }`}
+                      onClick={() => setSelectedInvoice(i.Invoice_ID)}
+                    >
+                      <span>
+                        <span className="font-medium">{i.Invoice_ID}</span>
+                        <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
+                          {i.Shipment_ID} · {formatTwd(i.Total_Amount)}
                         </span>
-                        <Pill tone={invTone(i.Status)}>
-                          {invoiceStatusLabelZh(i.Status)}
-                        </Pill>
-                      </button>
-                    </li>
-                  ))}
+                      </span>
+                      <Pill tone={invTone(i.Status)}>
+                        {invoiceStatusLabelZh(i.Status)}
+                      </Pill>
+                    </button>
+                  </li>
+                ))}
                 {invoices.length === 0 && (
-                  <li className="text-sm text-[var(--muted)]">尚無請款憑證。</li>
+                  <li className="rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] px-3 py-3 text-sm text-[var(--muted)]">
+                    尚無請款。請先「載入第12週範例」，再對已過帳出貨建 DEMO 草稿。
+                  </li>
+                )}
+                {invoices.length > 0 && filteredInvoices.length === 0 && (
+                  <li className="text-sm text-[var(--muted)]">
+                    無符合搜尋／狀態的請款單。
+                  </li>
                 )}
               </ul>
             </div>
@@ -630,7 +744,7 @@ export default function ReceivablesPage() {
                 </tr>
               </thead>
               <tbody>
-                {arItems.map((ar) => {
+                {filteredAr.map((ar) => {
                   const paid = arPaid(ar.AR_ID, asOf);
                   const bal = arBalance(ar.AR_ID, asOf);
                   const od = bal > 0 ? overdueDays(ar.Due_Date, asOf) : 0;
@@ -680,7 +794,14 @@ export default function ReceivablesPage() {
             </table>
             {arItems.length === 0 && (
               <p className="py-6 text-sm text-[var(--muted)]">
-                尚無應收（請先完成請款過帳）。
+                尚無應收。課堂流程：載入範例 → Staff 建 DEMO 請款草稿 → Admin
+                過帳建 AR。
+              </p>
+            )}
+            {arItems.length > 0 && filteredAr.length === 0 && (
+              <p className="py-4 text-sm text-[var(--muted)]">
+                無符合條件的應收
+                {overdueOnly ? "（目前基準日無逾期未收）" : ""}。
               </p>
             )}
           </div>
@@ -768,60 +889,66 @@ export default function ReceivablesPage() {
               收款清單
             </h2>
             <ul className="space-y-2">
-              {[...receipts]
-                .sort((a, b) => b.Receipt_ID.localeCompare(a.Receipt_ID))
-                .map((r) => {
-                  const alloc = allocations.find(
-                    (a) => a.Receipt_ID === r.Receipt_ID,
-                  );
-                  return (
-                    <li
-                      key={r.Receipt_ID}
-                      className="rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--paper)]/60 px-3 py-2.5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium">{r.Receipt_ID}</span>
-                            <Pill tone={rcpTone(r.Status)}>
-                              {receiptStatusLabelZh(r.Status)}
-                            </Pill>
-                          </div>
-                          <p className="mt-1 text-xs text-[var(--muted)]">
-                            {r.Receipt_Date} · {formatTwd(r.Amount)} ·{" "}
-                            <span className="font-mono">{r.Evidence_Ref}</span>
-                            {alloc ? ` → ${alloc.AR_ID}` : ""}
-                          </p>
+              {filteredReceipts.map((r) => {
+                const alloc = allocations.find(
+                  (a) => a.Receipt_ID === r.Receipt_ID,
+                );
+                return (
+                  <li
+                    key={r.Receipt_ID}
+                    className="rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--paper)]/60 px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">{r.Receipt_ID}</span>
+                          <Pill tone={rcpTone(r.Status)}>
+                            {receiptStatusLabelZh(r.Status)}
+                          </Pill>
                         </div>
-                        {r.Status === "Draft" && (
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              className="btn-primary text-sm"
-                              data-week12="post-receipt"
-                              disabled={!isAdmin}
-                              onClick={() => postRcp(r.Receipt_ID)}
-                            >
-                              Admin 過帳銷帳
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-ghost text-sm"
-                              onClick={() => {
-                                const x = voidReceiptDoc(r.Receipt_ID);
-                                note(Boolean(x.ok), x.message ?? "作廢");
-                              }}
-                            >
-                              作廢
-                            </button>
-                          </div>
-                        )}
+                        <p className="mt-1 text-xs text-[var(--muted)]">
+                          {r.Receipt_Date} · {formatTwd(r.Amount)} ·{" "}
+                          <span className="font-mono">{r.Evidence_Ref}</span>
+                          {alloc ? ` → ${alloc.AR_ID}` : ""}
+                        </p>
                       </div>
-                    </li>
-                  );
-                })}
+                      {r.Status === "Draft" && (
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            className="btn-primary text-sm"
+                            data-week12="post-receipt"
+                            disabled={!isAdmin}
+                            onClick={() => postRcp(r.Receipt_ID)}
+                          >
+                            Admin 過帳銷帳
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost text-sm"
+                            onClick={() => {
+                              const x = voidReceiptDoc(r.Receipt_ID);
+                              note(Boolean(x.ok), x.message ?? "作廢");
+                            }}
+                          >
+                            作廢
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
               {receipts.length === 0 && (
-                <li className="text-sm text-[var(--muted)]">尚無收款單。</li>
+                <li className="rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] px-3 py-3 text-sm text-[var(--muted)]">
+                  尚無收款。對未結清 AR 填金額＋唯一 Evidence_Ref，Staff
+                  存草稿後由 Admin 過帳銷帳。
+                </li>
+              )}
+              {receipts.length > 0 && filteredReceipts.length === 0 && (
+                <li className="text-sm text-[var(--muted)]">
+                  無符合搜尋／狀態的收款單。
+                </li>
               )}
             </ul>
           </section>
