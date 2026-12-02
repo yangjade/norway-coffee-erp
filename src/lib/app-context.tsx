@@ -96,7 +96,10 @@ import {
 import { applyWeek11ShippingDemo } from "./week11-shipping-seed";
 import {
   applyWeek12FinanceDemo,
+  applyWeek12FinanceLab,
+  W12_DEMO_AR,
   W12_ORDER_ID,
+  W12_READY_SHIP,
   W12_SHIPMENT_ID,
 } from "./week12-finance-seed";
 import {
@@ -2261,20 +2264,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applySeedLike(next);
     return {
       ok: true,
-      message: `已載入第12週後付範例：${W12_ORDER_ID}／${W12_SHIPMENT_ID}（含稅 8,820；庫存 P002 11/0/11 · P011 7/0/7）`,
+      message: `已載入示範資料：請款 8,820／已收 3,000／未收 5,820（${W12_DEMO_AR}），含草稿請款與可請款出貨 ${W12_READY_SHIP}`,
     };
   }, [applySeedLike]);
 
   const prepareWeek12Lab = useCallback(() => {
-    const loaded = loadWeek12Examples();
+    const next = applyWeek12FinanceLab({
+      ...cloneSeed(),
+      invoices: [],
+      invoiceDetails: [],
+      arItems: [],
+      receipts: [],
+      allocations: [],
+      financeAudits: [],
+    });
+    applySeedLike(next);
     switchUser("U002");
     return {
-      ok: loaded.ok,
-      message: loaded.message,
+      ok: true,
+      message: `第12週驗收起點：${W12_ORDER_ID}／${W12_SHIPMENT_ID}（財務空白，可建請款草稿）`,
       orderId: W12_ORDER_ID,
       shipmentId: W12_SHIPMENT_ID,
     };
-  }, [loadWeek12Examples, switchUser]);
+  }, [applySeedLike, switchUser]);
 
   const financeKpi = useCallback(
     (asOfDate: string = W12_BUSINESS_DATE) =>

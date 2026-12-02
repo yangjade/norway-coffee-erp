@@ -42,7 +42,31 @@ export type FinanceKpi = {
   postedAllocationTotal: number;
   endingBalance: number;
   overdueBalance: number;
+  /** 收款率＝有效銷帳／有效請款（0–100；無請款時為 0） */
+  collectionRate: number;
+  /** 簡易 DSO＝期末未收 ÷（有效請款／天數），天數以 asOf 所在月或至少 1 */
+  dso: number;
 };
+
+/** 付款條件 → 到期日（教學用：月結30／出貨後請款＝請款日+7；現結＝當日） */
+export function dueDateFromPaymentTerms(
+  invoiceDate: string,
+  terms?: string,
+): string {
+  if (!isYmd(invoiceDate)) return invoiceDate;
+  const t = (terms ?? "").trim();
+  const base = new Date(`${invoiceDate}T00:00:00+08:00`);
+  let add = 7;
+  if (/現結|匯款後出貨|先款|預收/.test(t)) add = 0;
+  else if (/月結\s*60|60\s*天/.test(t)) add = 60;
+  else if (/月結|30/.test(t)) add = 30;
+  else if (/出貨後請款|後付|賒銷|出貨後/.test(t)) add = 7;
+  base.setDate(base.getDate() + add);
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, "0");
+  const d = String(base.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 function isYmd(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -214,12 +238,76 @@ export function computeFinanceKpi(
     if (bal > 0 && ar.Due_Date < asOfDate) overdueBalance += bal;
   }
 
+  const collectionRate =
+    postedInvoiceTotal > 0
+      ? Math.round((postedAllocationTotal / postedInvoiceTotal) * 1000) / 10
+      : 0;
+
+  // 簡易 DSO：期末未收 / 日均請款（以 asOf 當月已過天數近似）
+  const dayOfMonth = Number.parseInt(asOfDate.slice(8, 10), 10) || 1;
+  const dailySales = postedInvoiceTotal / Math.max(1, dayOfMonth);
+  const dso =
+    dailySales > 0
+      ? Math.round((endingBalance / dailySales) * 10) / 10
+      : 0;
+
   return {
     postedInvoiceTotal,
     postedAllocationTotal,
     endingBalance,
     overdueBalance,
+    collectionRate,
+    dso,
   };
+}
+
+/** 應收月報：依請款月彙總 */
+export function buildArMonthlyReport(
+  arItems: ARItem[],
+  receipts: Receipt[],
+  allocations: Allocation[],
+  asOfDate: string,
+): Array<{
+  month: string;
+  invoiceCount: number;
+  original: number;
+  paid: number;
+  balance: number;
+  overdue: number;
+}> {
+  const map = new Map<
+    string,
+    {
+      month: string;
+      invoiceCount: number;
+      original: number;
+      paid: number;
+      balance: number;
+      overdue: number;
+    }
+  >();
+  for (const ar of arItems) {
+    if (ar.Status === "Void") continue;
+    if (ar.Invoice_Date > asOfDate) continue;
+    const month = ar.Invoice_Date.slice(0, 7);
+    const row = map.get(month) ?? {
+      month,
+      invoiceCount: 0,
+      original: 0,
+      paid: 0,
+      balance: 0,
+      overdue: 0,
+    };
+    const paid = paidOfAr(ar.AR_ID, receipts, allocations, asOfDate);
+    const bal = Math.max(0, ar.Original_Amount - paid);
+    row.invoiceCount += 1;
+    row.original += ar.Original_Amount;
+    row.paid += paid;
+    row.balance += bal;
+    if (bal > 0 && ar.Due_Date < asOfDate) row.overdue += bal;
+    map.set(month, row);
+  }
+  return [...map.values()].sort((a, b) => b.month.localeCompare(a.month));
 }
 
 function pushAudit(

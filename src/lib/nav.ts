@@ -11,7 +11,7 @@ export type NavGroup = {
   items: NavItem[];
 };
 
-/** 課堂原型側欄（對齊截圖 IA，文案更直覺） */
+/** ERP 側欄 */
 export const NAV_GROUPS: NavGroup[] = [
   {
     id: "master",
@@ -27,39 +27,27 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "銷售",
     items: [
       { href: "/quotations", label: "報價單" },
-      { href: "/orders", label: "銷售訂單 (W08)" },
-      { href: "/orders/history", label: "歷史訂單 (W06)" },
+      { href: "/orders", label: "銷售訂單" },
+      { href: "/orders/history", label: "歷史訂單" },
       { href: "/quote-to-order", label: "報價轉訂單" },
     ],
   },
   {
     id: "inventory",
-    label: "庫存 (W10)",
+    label: "庫存",
     items: [
       { href: "/inventory", label: "庫存查詢與設定" },
-      { href: "/inventory/documents", label: "庫存單據（入出庫／盤點）" },
+      { href: "/inventory/documents", label: "庫存單據" },
       { href: "/inventory/moves", label: "庫存異動紀錄" },
       { href: "/inventory/reservations", label: "訂單保留紀錄" },
     ],
   },
   {
     id: "ops",
-    label: "履約",
+    label: "履約與財務",
     items: [
-      { href: "/shipping", label: "出貨配送（第11週）" },
-      { href: "/receivables", label: "發票應收收款（第12週）" },
-    ],
-  },
-  {
-    id: "acceptance",
-    label: "課堂驗收",
-    items: [
-      { href: "/acceptance", label: "驗收總覽" },
-      { href: "/acceptance#t01", label: "T01–T12 客戶" },
-      { href: "/acceptance#s01", label: "S01–S13 訂單" },
-      { href: "/acceptance#i01", label: "I01–I17 庫存" },
-      { href: "/acceptance#sh01", label: "T01–T12 出貨" },
-      { href: "/acceptance#w12", label: "T01–T12 發票應收" },
+      { href: "/shipping", label: "出貨配送" },
+      { href: "/receivables", label: "應收與收款" },
     ],
   },
   {
@@ -68,12 +56,13 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/", label: "主頁總覽" },
       { href: "/settings", label: "設定", adminOnly: true },
+      { href: "/acceptance", label: "驗收區" },
     ],
   },
 ];
 
-export const APP_VERSION = "v1.5 (W12)";
-export const APP_VERSION_NOTE = "模擬發票／應收／收款＋KPI＋T01–T12";
+export const APP_VERSION = "v1.6";
+export const APP_VERSION_NOTE = "應收／收款 · 本機備份";
 
 export const BREADCRUMB_LABELS: Record<string, string> = {
   "": "主頁",
@@ -89,9 +78,9 @@ export const BREADCRUMB_LABELS: Record<string, string> = {
   moves: "異動紀錄",
   reservations: "訂單保留",
   shipping: "出貨配送",
-  receivables: "發票應收收款",
+  receivables: "應收與收款",
   settings: "設定",
-  acceptance: "驗收總覽",
+  acceptance: "驗收區",
   new: "新增",
   edit: "編輯",
 };

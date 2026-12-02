@@ -280,7 +280,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <footer className="mx-auto max-w-6xl px-4 pb-8 pt-2 text-xs text-[var(--muted)] sm:px-5 no-print">
             <p>
               挪威的咖啡配銷 ERP · 建議流程：報價 → 轉訂單 → 出貨 → 庫存／應收 →
-              收款。課堂驗收請至{" "}
+              收款。系統說明請至{" "}
               <Link
                 href="/acceptance/"
                 className="text-[var(--brand)] underline-offset-2 hover:underline"
