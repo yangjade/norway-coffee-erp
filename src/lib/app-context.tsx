@@ -14,7 +14,6 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ensureReceivableForOrder,
   recordPayment,
   voidReceivableForUnship,
   type ArActionResult,
@@ -95,12 +94,37 @@ import {
   type UpdateShipmentDraftInput,
 } from "./shipment-rules";
 import { applyWeek11ShippingDemo } from "./week11-shipping-seed";
+import {
+  applyWeek12FinanceDemo,
+  W12_ORDER_ID,
+  W12_SHIPMENT_ID,
+} from "./week12-finance-seed";
+import {
+  balanceOfAr,
+  computeFinanceKpi,
+  createInvoiceDraft,
+  createReceiptDraft,
+  paidOfAr,
+  postInvoice,
+  postReceipt,
+  tryMutatePostedFinance,
+  voidInvoiceDraft,
+  voidReceiptDraft,
+  W12_BUSINESS_DATE,
+  W12_DUE_DATE,
+  type FinanceActionResult,
+} from "./finance-rules";
 import type {
+  Allocation,
   AppUser,
+  ARItem,
   Customer,
   CustomerCreateInput,
   CustomerUpdateInput,
   DeliveryStatusLog,
+  FinanceAudit,
+  Invoice,
+  InvoiceDetail,
   OrderAuditEntry,
   Payment,
   Product,
@@ -111,6 +135,7 @@ import type {
   QuotationDetail,
   QuotationUpdateInput,
   QuoteStatus,
+  Receipt,
   Receivable,
   SalesOrder,
   SalesOrderDetail,
@@ -120,8 +145,8 @@ import type {
   StockReservation,
 } from "./types";
 
-const STORAGE_KEY = "norway-coffee-erp-demo-v8";
-const STORAGE_VERSION = 8 as const;
+const STORAGE_KEY = "norway-coffee-erp-demo-v9";
+const STORAGE_VERSION = 9 as const;
 
 interface PersistedState {
   version: typeof STORAGE_VERSION;
@@ -139,6 +164,12 @@ interface PersistedState {
   deliveryLogs: DeliveryStatusLog[];
   receivables: Receivable[];
   payments: Payment[];
+  invoices: Invoice[];
+  invoiceDetails: InvoiceDetail[];
+  arItems: ARItem[];
+  receipts: Receipt[];
+  allocations: Allocation[];
+  financeAudits: FinanceAudit[];
   orderAudits: OrderAuditEntry[];
   currentUserId: string;
 }
@@ -282,6 +313,46 @@ interface AppContextValue {
   productName: (id: string) => string;
   peekNextCustomerId: () => string;
   peekNextProductId: () => string;
+  invoices: Invoice[];
+  invoiceDetails: InvoiceDetail[];
+  arItems: ARItem[];
+  receipts: Receipt[];
+  allocations: Allocation[];
+  financeAudits: FinanceAudit[];
+  financeKpi: (asOfDate?: string) => ReturnType<typeof computeFinanceKpi>;
+  arBalance: (arId: string, asOfDate?: string) => number;
+  arPaid: (arId: string, asOfDate?: string) => number;
+  loadWeek12Examples: () => { ok: boolean; message?: string };
+  prepareWeek12Lab: () => {
+    ok: boolean;
+    message?: string;
+    orderId?: string;
+    shipmentId?: string;
+  };
+  createInvoiceFromShipment: (input: {
+    shipmentId: string;
+    invoiceDate?: string;
+    dueDate?: string;
+    notes?: string;
+  }) => FinanceActionResult;
+  voidInvoiceDoc: (invoiceId: string, reason?: string) => FinanceActionResult;
+  postInvoiceDoc: (invoiceId: string) => FinanceActionResult;
+  createReceiptForAr: (input: {
+    arId: string;
+    amount: number | string;
+    receiptDate?: string;
+    evidenceRef: string;
+    evidenceNote?: string;
+  }) => FinanceActionResult;
+  voidReceiptDoc: (receiptId: string, reason?: string) => FinanceActionResult;
+  postReceiptDoc: (
+    receiptId: string,
+    options?: { simulateSaveFail?: boolean },
+  ) => FinanceActionResult;
+  tryEditPostedFinance: (
+    kind: "invoice" | "receipt" | "ar",
+    id: string,
+  ) => FinanceActionResult;
   peekNextQuoteId: () => string;
 }
 
@@ -303,6 +374,12 @@ function cloneSeed(): Omit<PersistedState, "version"> {
     deliveryLogs: [],
     receivables: initialReceivables.map((r) => ({ ...r })),
     payments: initialPayments.map((p) => ({ ...p })),
+    invoices: [],
+    invoiceDetails: [],
+    arItems: [],
+    receipts: [],
+    allocations: [],
+    financeAudits: [],
     orderAudits: [],
     currentUserId: "U001",
   };
@@ -433,6 +510,12 @@ function migrateFromLegacy(parsed: {
       : [],
     receivables,
     payments,
+    invoices: [],
+    invoiceDetails: [],
+    arItems: [],
+    receipts: [],
+    allocations: [],
+    financeAudits: [],
     orderAudits: Array.isArray(extra.orderAudits)
       ? extra.orderAudits.map((a) => ({ ...a }))
       : [],
@@ -458,8 +541,8 @@ function readStorage(): PersistedState | null {
       stockReservations?: StockReservation[];
       orderAudits?: OrderAuditEntry[];
     };
-    // v8＝第 11 週出貨；v7 升檔補空出貨陣列；缺欄一律容錯成 []
-    if (parsed?.version === 8 || parsed?.version === 7) {
+    // v9＝第 12 週財務；v8／v7 升檔補空財務陣列；缺欄一律容錯成 []
+    if (parsed?.version === 9 || parsed?.version === 8 || parsed?.version === 7) {
       const full = parsed as Partial<PersistedState> & { version?: number };
       const seed = cloneSeed();
       const products = Array.isArray(full.products)
@@ -515,6 +598,24 @@ function readStorage(): PersistedState | null {
         payments: Array.isArray(full.payments)
           ? (full.payments as Payment[])
           : seed.payments,
+        invoices: Array.isArray(full.invoices)
+          ? (full.invoices as Invoice[])
+          : [],
+        invoiceDetails: Array.isArray(full.invoiceDetails)
+          ? (full.invoiceDetails as InvoiceDetail[])
+          : [],
+        arItems: Array.isArray(full.arItems)
+          ? (full.arItems as ARItem[])
+          : [],
+        receipts: Array.isArray(full.receipts)
+          ? (full.receipts as Receipt[])
+          : [],
+        allocations: Array.isArray(full.allocations)
+          ? (full.allocations as Allocation[])
+          : [],
+        financeAudits: Array.isArray(full.financeAudits)
+          ? (full.financeAudits as FinanceAudit[])
+          : [],
         orderAudits: Array.isArray(full.orderAudits)
           ? (full.orderAudits as OrderAuditEntry[])
           : [],
@@ -565,6 +666,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     seed.receivables,
   );
   const [payments, setPayments] = useState<Payment[]>(seed.payments);
+  const [invoices, setInvoices] = useState<Invoice[]>(seed.invoices ?? []);
+  const [invoiceDetails, setInvoiceDetails] = useState<InvoiceDetail[]>(
+    seed.invoiceDetails ?? [],
+  );
+  const [arItems, setArItems] = useState<ARItem[]>(seed.arItems ?? []);
+  const [receipts, setReceipts] = useState<Receipt[]>(seed.receipts ?? []);
+  const [allocations, setAllocations] = useState<Allocation[]>(
+    seed.allocations ?? [],
+  );
+  const [financeAudits, setFinanceAudits] = useState<FinanceAudit[]>(
+    seed.financeAudits ?? [],
+  );
   const [orderAudits, setOrderAudits] = useState<OrderAuditEntry[]>(
     seed.orderAudits,
   );
@@ -578,6 +691,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const quotationDetailsRef = useRef(quotationDetails);
   const receivablesRef = useRef(receivables);
   const paymentsRef = useRef(payments);
+  const invoicesRef = useRef(invoices);
+  const invoiceDetailsRef = useRef(invoiceDetails);
+  const arItemsRef = useRef(arItems);
+  const receiptsRef = useRef(receipts);
+  const allocationsRef = useRef(allocations);
+  const financeAuditsRef = useRef(financeAudits);
   const stockMovesRef = useRef(stockMoves);
   const stockReservationsRef = useRef(stockReservations);
   const shipmentsRef = useRef(shipments);
@@ -594,6 +713,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   quotationDetailsRef.current = quotationDetails;
   receivablesRef.current = receivables;
   paymentsRef.current = payments;
+  invoicesRef.current = invoices;
+  invoiceDetailsRef.current = invoiceDetails;
+  arItemsRef.current = arItems;
+  receiptsRef.current = receipts;
+  allocationsRef.current = allocations;
+  financeAuditsRef.current = financeAudits;
   stockMovesRef.current = stockMoves;
   stockReservationsRef.current = stockReservations;
   shipmentsRef.current = shipments;
@@ -656,6 +781,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const paySafe = Array.isArray(src.payments)
         ? src.payments
         : seedData.payments;
+      const invSafe = Array.isArray((src as PersistedState).invoices)
+        ? (src as PersistedState).invoices
+        : [];
+      const invDetSafe = Array.isArray((src as PersistedState).invoiceDetails)
+        ? (src as PersistedState).invoiceDetails
+        : [];
+      const arItemSafe = Array.isArray((src as PersistedState).arItems)
+        ? (src as PersistedState).arItems
+        : [];
+      const rcpSafe = Array.isArray((src as PersistedState).receipts)
+        ? (src as PersistedState).receipts
+        : [];
+      const allocSafe = Array.isArray((src as PersistedState).allocations)
+        ? (src as PersistedState).allocations
+        : [];
+      const finAudSafe = Array.isArray((src as PersistedState).financeAudits)
+        ? (src as PersistedState).financeAudits
+        : [];
       const auditsSafe = Array.isArray(src.orderAudits) ? src.orderAudits : [];
 
       usersRef.current = usersSafe.map((u) => ({ ...u }));
@@ -676,6 +819,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deliveryLogsRef.current = logsSafe.map((l) => ({ ...l }));
       receivablesRef.current = arSafe.map((r) => ({ ...r }));
       paymentsRef.current = paySafe.map((p) => ({ ...p }));
+      invoicesRef.current = invSafe.map((r) => ({ ...r }));
+      invoiceDetailsRef.current = invDetSafe.map((r) => ({ ...r }));
+      arItemsRef.current = arItemSafe.map((r) => ({ ...r }));
+      receiptsRef.current = rcpSafe.map((r) => ({ ...r }));
+      allocationsRef.current = allocSafe.map((r) => ({ ...r }));
+      financeAuditsRef.current = finAudSafe.map((r) => ({ ...r }));
       orderAuditsRef.current = auditsSafe.map((a) => ({ ...a }));
       const activeId =
         usersRef.current.find((u) => u.User_ID === src.currentUserId)
@@ -698,6 +847,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDeliveryLogs(deliveryLogsRef.current);
       setReceivables(receivablesRef.current);
       setPayments(paymentsRef.current);
+      setInvoices(invoicesRef.current);
+      setInvoiceDetails(invoiceDetailsRef.current);
+      setArItems(arItemsRef.current);
+      setReceipts(receiptsRef.current);
+      setAllocations(allocationsRef.current);
+      setFinanceAudits(financeAuditsRef.current);
       setOrderAudits(orderAuditsRef.current);
       setCurrentUserId(activeId);
       writeStorage({
@@ -716,6 +871,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         deliveryLogs: deliveryLogsRef.current,
         receivables: receivablesRef.current,
         payments: paymentsRef.current,
+        invoices: invoicesRef.current,
+        invoiceDetails: invoiceDetailsRef.current,
+        arItems: arItemsRef.current,
+        receipts: receiptsRef.current,
+        allocations: allocationsRef.current,
+        financeAudits: financeAuditsRef.current,
         orderAudits: orderAuditsRef.current,
         currentUserId: activeId,
       });
@@ -738,6 +899,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         deliveryLogsRef.current = [];
         receivablesRef.current = seedData.receivables;
         paymentsRef.current = seedData.payments;
+        invoicesRef.current = seedData.invoices ?? [];
+        invoiceDetailsRef.current = seedData.invoiceDetails ?? [];
+        arItemsRef.current = seedData.arItems ?? [];
+        receiptsRef.current = seedData.receipts ?? [];
+        allocationsRef.current = seedData.allocations ?? [];
+        financeAuditsRef.current = seedData.financeAudits ?? [];
         orderAuditsRef.current = [];
         currentUserIdRef.current = "U001";
         setUsers(seedData.users);
@@ -754,6 +921,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setDeliveryLogs([]);
         setReceivables(seedData.receivables);
         setPayments(seedData.payments);
+        setInvoices(seedData.invoices ?? []);
+        setInvoiceDetails(seedData.invoiceDetails ?? []);
+        setArItems(seedData.arItems ?? []);
+        setReceipts(seedData.receipts ?? []);
+        setAllocations(seedData.allocations ?? []);
+        setFinanceAudits(seedData.financeAudits ?? []);
         setOrderAudits([]);
         setCurrentUserId("U001");
         writeStorage({ version: STORAGE_VERSION, ...seedData });
@@ -783,6 +956,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deliveryLogs,
       receivables,
       payments,
+      invoices,
+      invoiceDetails,
+      arItems,
+      receipts,
+      allocations,
+      financeAudits,
       orderAudits,
       currentUserId,
     });
@@ -804,6 +983,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     receivables,
     orderAudits,
     payments,
+    invoices,
+    invoiceDetails,
+    arItems,
+    receipts,
+    allocations,
+    financeAudits,
     currentUserId,
   ]);
 
@@ -832,6 +1017,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setDeliveryLogs((parsed.deliveryLogs ?? []).map((l) => ({ ...l })));
         setReceivables(parsed.receivables.map((r) => ({ ...r })));
         setPayments(parsed.payments.map((p) => ({ ...p })));
+        setInvoices((parsed.invoices ?? []).map((r) => ({ ...r })));
+        setInvoiceDetails((parsed.invoiceDetails ?? []).map((r) => ({ ...r })));
+        setArItems((parsed.arItems ?? []).map((r) => ({ ...r })));
+        setReceipts((parsed.receipts ?? []).map((r) => ({ ...r })));
+        setAllocations((parsed.allocations ?? []).map((r) => ({ ...r })));
+        setFinanceAudits((parsed.financeAudits ?? []).map((r) => ({ ...r })));
         setCurrentUserId(parsed.currentUserId);
         setLastSavedAt(Date.now());
       } catch {
@@ -1159,20 +1350,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return { ok: false, message: deduct.message ?? "扣庫失敗。" };
       }
       const shipped = deduct.order;
-      const arRes = ensureReceivableForOrder(shipped, receivables);
       setProducts(deduct.products);
       setStockMoves(deduct.moves);
       if (deduct.reservations) setStockReservations(deduct.reservations);
       setOrders((prev) =>
         prev.map((o) => (o.Order_ID === orderId ? shipped : o)),
       );
-      if (arRes.receivables) setReceivables(arRes.receivables);
       return {
         ok: true,
-        message: `已出貨並扣庫${arRes.receivable ? `；應收 ${arRes.receivable.AR_ID}` : ""}`,
+        message: "已出貨並扣庫（未自動建立應收：已出貨≠已收款，請走第12週請款）。",
       };
     },
-    [orders, orderDetails, products, stockMoves, stockReservations, receivables],
+    [orders, orderDetails, products, stockMoves, stockReservations],
   );
 
   const unshipOrder = useCallback(
@@ -1770,6 +1959,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deliveryLogsRef.current = next.deliveryLogs ?? [];
       receivablesRef.current = next.receivables;
       paymentsRef.current = next.payments;
+      invoicesRef.current = next.invoices ?? [];
+      invoiceDetailsRef.current = next.invoiceDetails ?? [];
+      arItemsRef.current = next.arItems ?? [];
+      receiptsRef.current = next.receipts ?? [];
+      allocationsRef.current = next.allocations ?? [];
+      financeAuditsRef.current = next.financeAudits ?? [];
       orderAuditsRef.current = next.orderAudits ?? [];
       currentUserIdRef.current = next.currentUserId;
       setUsers(next.users);
@@ -1786,6 +1981,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDeliveryLogs(next.deliveryLogs ?? []);
       setReceivables(next.receivables);
       setPayments(next.payments);
+      setInvoices(next.invoices ?? []);
+      setInvoiceDetails(next.invoiceDetails ?? []);
+      setArItems(next.arItems ?? []);
+      setReceipts(next.receipts ?? []);
+      setAllocations(next.allocations ?? []);
+      setFinanceAudits(next.financeAudits ?? []);
       setOrderAudits(next.orderAudits ?? []);
       setCurrentUserId(next.currentUserId);
       writeStorage({ version: STORAGE_VERSION, ...next });
@@ -1959,6 +2160,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deliveryLogs: deliveryLogsRef.current,
       receivables: receivablesRef.current,
       payments: paymentsRef.current,
+      invoices: invoicesRef.current,
+      invoiceDetails: invoiceDetailsRef.current,
+      arItems: arItemsRef.current,
+      receipts: receiptsRef.current,
+      allocations: allocationsRef.current,
+      financeAudits: financeAuditsRef.current,
       orderAudits: orderAuditsRef.current,
       currentUserId: currentUserIdRef.current,
     };
@@ -1969,7 +2176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (raw: string) => {
       try {
         const parsed = JSON.parse(raw) as { version?: number };
-        if (parsed?.version === STORAGE_VERSION || parsed?.version === 7) {
+        if (parsed?.version === STORAGE_VERSION || parsed?.version === 8 || parsed?.version === 7) {
           const full = parsed as PersistedState;
           const rest = { ...full };
           delete (rest as { version?: number }).version;
@@ -1979,6 +2186,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!Array.isArray(rest.shipments)) rest.shipments = [];
           if (!Array.isArray(rest.shipmentDetails)) rest.shipmentDetails = [];
           if (!Array.isArray(rest.deliveryLogs)) rest.deliveryLogs = [];
+          if (!Array.isArray(rest.invoices)) rest.invoices = [];
+          if (!Array.isArray(rest.invoiceDetails)) rest.invoiceDetails = [];
+          if (!Array.isArray(rest.arItems)) rest.arItems = [];
+          if (!Array.isArray(rest.receipts)) rest.receipts = [];
+          if (!Array.isArray(rest.allocations)) rest.allocations = [];
+          if (!Array.isArray(rest.financeAudits)) rest.financeAudits = [];
           applySeedLike(rest as Omit<PersistedState, "version">);
           return {
             ok: true,
@@ -1991,7 +2204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!migrated) {
           return {
             ok: false,
-            message: "無法匯入：請使用本系統匯出的 v8／v7 JSON。",
+            message: "無法匯入：請使用本系統匯出的 v9／v8／v7 JSON。",
           };
         }
         const rest = { ...migrated };
@@ -2006,6 +2219,249 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     },
     [applySeedLike],
+  );
+
+  const applyFinanceResult = useCallback((result: FinanceActionResult) => {
+    if (result.invoices) {
+      invoicesRef.current = result.invoices;
+      setInvoices(result.invoices);
+    }
+    if (result.invoiceDetails) {
+      invoiceDetailsRef.current = result.invoiceDetails;
+      setInvoiceDetails(result.invoiceDetails);
+    }
+    if (result.arItems) {
+      arItemsRef.current = result.arItems;
+      setArItems(result.arItems);
+    }
+    if (result.receipts) {
+      receiptsRef.current = result.receipts;
+      setReceipts(result.receipts);
+    }
+    if (result.allocations) {
+      allocationsRef.current = result.allocations;
+      setAllocations(result.allocations);
+    }
+    if (result.audits) {
+      financeAuditsRef.current = result.audits;
+      setFinanceAudits(result.audits);
+    }
+  }, []);
+
+  const loadWeek12Examples = useCallback(() => {
+    const next = applyWeek12FinanceDemo({
+      ...cloneSeed(),
+      invoices: [],
+      invoiceDetails: [],
+      arItems: [],
+      receipts: [],
+      allocations: [],
+      financeAudits: [],
+    });
+    applySeedLike(next);
+    return {
+      ok: true,
+      message: `已載入第12週後付範例：${W12_ORDER_ID}／${W12_SHIPMENT_ID}（含稅 8,820；庫存 P002 11/0/11 · P011 7/0/7）`,
+    };
+  }, [applySeedLike]);
+
+  const prepareWeek12Lab = useCallback(() => {
+    const loaded = loadWeek12Examples();
+    switchUser("U002");
+    return {
+      ok: loaded.ok,
+      message: loaded.message,
+      orderId: W12_ORDER_ID,
+      shipmentId: W12_SHIPMENT_ID,
+    };
+  }, [loadWeek12Examples, switchUser]);
+
+  const financeKpi = useCallback(
+    (asOfDate: string = W12_BUSINESS_DATE) =>
+      computeFinanceKpi(
+        invoicesRef.current,
+        arItemsRef.current,
+        receiptsRef.current,
+        allocationsRef.current,
+        asOfDate,
+      ),
+    [],
+  );
+
+  const arBalance = useCallback((arId: string, asOfDate?: string) => {
+    const ar = arItemsRef.current.find((a) => a.AR_ID === arId);
+    if (!ar) return 0;
+    return balanceOfAr(
+      ar,
+      receiptsRef.current,
+      allocationsRef.current,
+      asOfDate,
+    );
+  }, []);
+
+  const arPaid = useCallback((arId: string, asOfDate?: string) => {
+    return paidOfAr(
+      arId,
+      receiptsRef.current,
+      allocationsRef.current,
+      asOfDate,
+    );
+  }, []);
+
+  const createInvoiceFromShipment = useCallback(
+    (input: {
+      shipmentId: string;
+      invoiceDate?: string;
+      dueDate?: string;
+      notes?: string;
+    }): FinanceActionResult => {
+      const user = activeUser();
+      const result = createInvoiceDraft({
+        shipmentId: input.shipmentId,
+        invoiceDate: input.invoiceDate ?? "2026-12-02",
+        dueDate: input.dueDate ?? W12_DUE_DATE,
+        role: user.Role,
+        user,
+        notes: input.notes,
+        shipments: shipmentsRef.current,
+        shipmentDetails: shipmentDetailsRef.current,
+        orders: ordersRef.current,
+        orderDetails: orderDetailsRef.current,
+        invoices: invoicesRef.current,
+        invoiceDetails: invoiceDetailsRef.current,
+        audits: financeAuditsRef.current,
+      });
+      if (result.ok) applyFinanceResult(result);
+      return result;
+    },
+    [activeUser, applyFinanceResult],
+  );
+
+  const voidInvoiceDoc = useCallback(
+    (invoiceId: string, reason = "草稿作廢"): FinanceActionResult => {
+      const user = activeUser();
+      const result = voidInvoiceDraft({
+        invoiceId,
+        reason,
+        role: user.Role,
+        user,
+        invoices: invoicesRef.current,
+        audits: financeAuditsRef.current,
+      });
+      if (result.ok) applyFinanceResult(result);
+      return result;
+    },
+    [activeUser, applyFinanceResult],
+  );
+
+  const postInvoiceDoc = useCallback(
+    (invoiceId: string): FinanceActionResult => {
+      const user = activeUser();
+      const result = postInvoice({
+        invoiceId,
+        role: user.Role,
+        user,
+        shipments: shipmentsRef.current,
+        shipmentDetails: shipmentDetailsRef.current,
+        orders: ordersRef.current,
+        orderDetails: orderDetailsRef.current,
+        invoices: invoicesRef.current,
+        invoiceDetails: invoiceDetailsRef.current,
+        arItems: arItemsRef.current,
+        audits: financeAuditsRef.current,
+      });
+      if (result.ok) applyFinanceResult(result);
+      return result;
+    },
+    [activeUser, applyFinanceResult],
+  );
+
+  const createReceiptForAr = useCallback(
+    (input: {
+      arId: string;
+      amount: number | string;
+      receiptDate?: string;
+      evidenceRef: string;
+      evidenceNote?: string;
+    }): FinanceActionResult => {
+      const user = activeUser();
+      const ar = arItemsRef.current.find((a) => a.AR_ID === input.arId);
+      if (!ar) return { ok: false, message: "找不到該應收。" };
+      const result = createReceiptDraft({
+        customerId: ar.Customer_ID,
+        receiptDate: input.receiptDate ?? "2026-12-02",
+        amount: input.amount,
+        evidenceRef: input.evidenceRef,
+        evidenceNote: input.evidenceNote,
+        arId: input.arId,
+        role: user.Role,
+        user,
+        invoices: invoicesRef.current,
+        arItems: arItemsRef.current,
+        receipts: receiptsRef.current,
+        allocations: allocationsRef.current,
+        audits: financeAuditsRef.current,
+      });
+      if (result.ok) applyFinanceResult(result);
+      return result;
+    },
+    [activeUser, applyFinanceResult],
+  );
+
+  const voidReceiptDoc = useCallback(
+    (receiptId: string, reason = "草稿作廢"): FinanceActionResult => {
+      const user = activeUser();
+      const result = voidReceiptDraft({
+        receiptId,
+        reason,
+        role: user.Role,
+        user,
+        receipts: receiptsRef.current,
+        allocations: allocationsRef.current,
+        audits: financeAuditsRef.current,
+      });
+      if (result.ok) applyFinanceResult(result);
+      return result;
+    },
+    [activeUser, applyFinanceResult],
+  );
+
+  const postReceiptDoc = useCallback(
+    (
+      receiptId: string,
+      options?: { simulateSaveFail?: boolean },
+    ): FinanceActionResult => {
+      const user = activeUser();
+      const result = postReceipt({
+        receiptId,
+        role: user.Role,
+        user,
+        invoices: invoicesRef.current,
+        arItems: arItemsRef.current,
+        receipts: receiptsRef.current,
+        allocations: allocationsRef.current,
+        audits: financeAuditsRef.current,
+        simulateSaveFail: options?.simulateSaveFail,
+      });
+      if (result.ok) applyFinanceResult(result);
+      return result;
+    },
+    [activeUser, applyFinanceResult],
+  );
+
+  const tryEditPostedFinance = useCallback(
+    (kind: "invoice" | "receipt" | "ar", id: string): FinanceActionResult => {
+      const user = activeUser();
+      return tryMutatePostedFinance({
+        kind,
+        id,
+        role: user.Role,
+        invoices: invoicesRef.current,
+        receipts: receiptsRef.current,
+        arItems: arItemsRef.current,
+      });
+    },
+    [activeUser],
   );
 
   const value: AppContextValue = {
@@ -2028,6 +2484,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setStockReservations: setStockReservationsSynced,
     receivables,
     payments,
+    invoices,
+    invoiceDetails,
+    arItems,
+    receipts,
+    allocations,
+    financeAudits,
+    financeKpi,
+    arBalance,
+    arPaid,
+    loadWeek12Examples,
+    prepareWeek12Lab,
+    createInvoiceFromShipment,
+    voidInvoiceDoc,
+    postInvoiceDoc,
+    createReceiptForAr,
+    voidReceiptDoc,
+    postReceiptDoc,
+    tryEditPostedFinance,
     orderAudits,
     kpi,
     hydrated,

@@ -11,10 +11,11 @@ export default function AcceptancePage() {
       data-week8-marker="week8-official-20261118"
       data-week10-marker="week10-inventory-20261118"
       data-week11-marker="week11-shipping-20261125"
+      data-week12-marker="week12-invoice-ar-20261202"
     >
       <PageHeader
         title="驗收總覽"
-        description="客戶／訂單／庫存／出貨四組入口。一次重置即可課堂演示。"
+        description="客戶／訂單／庫存／出貨／發票應收。一次重置即可課堂演示。"
       />
       <Notice kind="info">
         <div className="flex flex-wrap gap-3 text-sm">
@@ -30,10 +31,12 @@ export default function AcceptancePage() {
           <a className="text-[var(--brand)] underline" href="#sh01">
             T01–T12 出貨
           </a>
+          <a className="text-[var(--brand)] underline" href="#w12">
+            T01–T12 發票應收
+          </a>
         </div>
         <p className="mt-2 text-xs text-[var(--muted)]">
-          出貨：草稿不扣庫 → Admin 過帳現有↓保留↓ → 物流 Exception／Delivered
-          不改庫。建議：I01–I17 後接著出貨 T01–T12。本機 storage v8。
+          第12週：請款草稿→Admin 建 AR→收款銷帳；已出貨≠已收款。本機 storage v9。
         </p>
       </Notice>
       <ClassroomSim embedded />

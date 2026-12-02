@@ -371,6 +371,7 @@ export interface StockReservation {
 /** 應收狀態（第 12 週；非營所稅） */
 export type ReceivableStatus = "未收" | "部分收款" | "已結清" | "已作廢";
 
+/** @deprecated 舊簡化應收；第 12 週請用 ARItem + Invoice */
 export interface Receivable {
   AR_ID: string;
   Order_ID: string;
@@ -382,10 +383,113 @@ export interface Receivable {
   Notes?: string;
 }
 
+/** @deprecated 舊簡化收款；第 12 週請用 Receipt + Allocation */
 export interface Payment {
   Payment_ID: string;
   AR_ID: string;
   Pay_Date: string;
   Amount: number;
   Note?: string;
+}
+
+/** 第 12 週：模擬發票／請款狀態（DEMO，非電子發票） */
+export type InvoiceStatus = "Draft" | "Posted" | "Void";
+
+/** 第 12 週：應收付款狀態（由有效銷帳推算） */
+export type ARPayStatus = "Open" | "Partial" | "Paid" | "Void";
+
+/** 第 12 週：收款單狀態 */
+export type ReceiptStatus = "Draft" | "Posted" | "Void";
+
+/** 模擬發票／請款憑證 Invoice（DEMO 前綴） */
+export interface Invoice {
+  Invoice_ID: string;
+  Order_ID: string;
+  Shipment_ID: string;
+  Customer_ID: string;
+  Currency: "TWD";
+  Invoice_Date: string;
+  Due_Date: string;
+  Payment_Terms_Snapshot: string;
+  Subtotal: number;
+  Tax_Rate: number;
+  Tax_Amount: number;
+  Total_Amount: number;
+  Status: InvoiceStatus;
+  Notes?: string;
+  Created_At: string;
+  Created_By: string;
+  Posted_At?: string;
+  Posted_By?: string;
+  Void_Reason?: string;
+}
+
+/** 請款明細（成交快照，不可由請款頁改價） */
+export interface InvoiceDetail {
+  Invoice_ID: string;
+  Line_No: number;
+  Product_ID: string;
+  Product_Name_Snapshot: string;
+  Unit_Snapshot: string;
+  Qty: number;
+  Unit_Price: number;
+  Discount_Rate: number;
+  Line_Amount: number;
+  Order_Detail_ID?: string;
+}
+
+/** 應收帳款 AR_Item（一張 Posted Invoice 唯一一筆） */
+export interface ARItem {
+  AR_ID: string;
+  Invoice_ID: string;
+  Order_ID: string;
+  Shipment_ID: string;
+  Customer_ID: string;
+  Currency: "TWD";
+  Original_Amount: number;
+  Due_Date: string;
+  Invoice_Date: string;
+  Status: ARPayStatus;
+  Created_At: string;
+}
+
+/** 收款單 Receipt（模擬入帳證據，非銀行實際入帳） */
+export interface Receipt {
+  Receipt_ID: string;
+  Customer_ID: string;
+  Currency: "TWD";
+  Receipt_Date: string;
+  Amount: number;
+  Evidence_Ref: string;
+  Evidence_Note?: string;
+  Status: ReceiptStatus;
+  Notes?: string;
+  Created_At: string;
+  Created_By: string;
+  Posted_At?: string;
+  Posted_By?: string;
+  Void_Reason?: string;
+}
+
+/** 銷帳分配 Allocation（本週每張收款一列，沖一張同客戶同幣別 AR） */
+export interface Allocation {
+  Receipt_ID: string;
+  Line_No: number;
+  AR_ID: string;
+  Allocated_Amount: number;
+}
+
+/** 財務稽核 Finance_Audit */
+export interface FinanceAudit {
+  Audit_ID: string;
+  Doc_Type: "Invoice" | "AR" | "Receipt" | "Allocation";
+  Doc_ID: string;
+  Action: string;
+  Before?: string;
+  After?: string;
+  Reason?: string;
+  Actor: string;
+  Actor_Name: string;
+  Role: Role;
+  At: string;
 }

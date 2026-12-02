@@ -47,7 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "履約",
     items: [
       { href: "/shipping", label: "出貨配送（第11週）" },
-      { href: "/receivables", label: "應收（第12週）" },
+      { href: "/receivables", label: "發票應收收款（第12週）" },
     ],
   },
   {
@@ -59,6 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/acceptance#s01", label: "S01–S13 訂單" },
       { href: "/acceptance#i01", label: "I01–I17 庫存" },
       { href: "/acceptance#sh01", label: "T01–T12 出貨" },
+      { href: "/acceptance#w12", label: "T01–T12 發票應收" },
     ],
   },
   {
@@ -71,8 +72,8 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export const APP_VERSION = "v1.4 (W11)";
-export const APP_VERSION_NOTE = "出貨過帳＋物流＋T01–T12 一鍵";
+export const APP_VERSION = "v1.5 (W12)";
+export const APP_VERSION_NOTE = "模擬發票／應收／收款＋KPI＋T01–T12";
 
 export const BREADCRUMB_LABELS: Record<string, string> = {
   "": "主頁",
@@ -88,7 +89,7 @@ export const BREADCRUMB_LABELS: Record<string, string> = {
   moves: "異動紀錄",
   reservations: "訂單保留",
   shipping: "出貨配送",
-  receivables: "應收",
+  receivables: "發票應收收款",
   settings: "設定",
   acceptance: "驗收總覽",
   new: "新增",
