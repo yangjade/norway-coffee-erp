@@ -6,6 +6,7 @@ import { useApp } from "@/lib/app-context";
 import { formatTwd } from "@/lib/format";
 import {
   arStatusLabelZh,
+  buildArMonthlyReport,
   dueDateFromPaymentTerms,
   invoiceStatusLabelZh,
   overdueDays,
@@ -19,11 +20,26 @@ import {
 } from "@/lib/week12-finance-seed";
 import { todayLocalDate } from "@/lib/quotation-rules";
 import { Notice } from "@/components/Notice";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import type { ARPayStatus, InvoiceStatus, ReceiptStatus } from "@/lib/types";
 
-type Tab = "invoice" | "ar" | "receipt" | "overdue";
+type Tab =
+  | "invoice"
+  | "ar"
+  | "receipt"
+  | "overdue"
+  | "month"
+  | "shift"
+  | "refund";
+
+type RefundReq = {
+  id: string;
+  arId: string;
+  amount: number;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected";
+  at: string;
+};
 
 function Pill({
   tone,
@@ -108,7 +124,15 @@ export default function ReceivablesPage() {
   const [confirm, setConfirm] = useState<{
     kind: "invoice" | "receipt";
     id: string;
+    maker: boolean;
+    checker: boolean;
+    poster: boolean;
   } | null>(null);
+  const [bankHint, setBankHint] = useState("");
+  const [refunds, setRefunds] = useState<RefundReq[]>([]);
+  const [refundAr, setRefundAr] = useState("");
+  const [refundAmt, setRefundAmt] = useState("");
+  const [refundReason, setRefundReason] = useState("");
 
   const isAdmin = currentUser?.Role === "Admin";
   const kpi = useMemo(
@@ -116,6 +140,24 @@ export default function ReceivablesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [financeKpi, asOf, invoices, arItems, receipts, allocations],
   );
+  const monthly = useMemo(
+    () => buildArMonthlyReport(arItems, receipts, allocations, asOf),
+    [arItems, receipts, allocations, asOf],
+  );
+  const shift = useMemo(() => {
+    const draftAmt = receipts
+      .filter((r) => r.Status === "Draft")
+      .reduce((s, r) => s + r.Amount, 0);
+    const postedAmt = kpi.postedAllocationTotal;
+    const bankRaw = Number.parseInt(bankHint, 10);
+    const bank = Number.isFinite(bankRaw) && bankRaw >= 0 ? bankRaw : null;
+    return {
+      draftAmt,
+      postedAmt,
+      bank,
+      unmatched: bank == null ? null : bank - postedAmt,
+    };
+  }, [receipts, kpi.postedAllocationTotal, bankHint]);
 
   const billableShipments = useMemo(
     () =>
@@ -248,11 +290,29 @@ export default function ReceivablesPage() {
     }
   }
 
+  function openConfirm(kind: "invoice" | "receipt", id: string) {
+    if (!isAdmin) {
+      note(false, "需要管理者權限才能確認過帳。");
+      return;
+    }
+    setConfirm({
+      kind,
+      id,
+      maker: false,
+      checker: false,
+      poster: false,
+    });
+  }
+
   function runConfirm() {
     if (!confirm) return;
     if (!isAdmin) {
       note(false, "需要管理者權限才能確認過帳。");
       setConfirm(null);
+      return;
+    }
+    if (!confirm.maker || !confirm.checker || !confirm.poster) {
+      note(false, "請完成三人確認：製單／核對／過帳。");
       return;
     }
     if (confirm.kind === "invoice") {
@@ -268,6 +328,60 @@ export default function ReceivablesPage() {
       setTab("ar");
     }
     setConfirm(null);
+  }
+
+  function submitRefund() {
+    const ar = arItems.find((a) => a.AR_ID === refundAr);
+    const amt = Number.parseInt(refundAmt, 10);
+    if (!ar) {
+      note(false, "請選擇應收。");
+      return;
+    }
+    if (!Number.isInteger(amt) || amt <= 0) {
+      note(false, "退款金額須為正整數。");
+      return;
+    }
+    if (amt > arBalance(ar.AR_ID)) {
+      note(false, "退款金額不可超過未收餘額（本階段僅受理未收沖回申請）。");
+      return;
+    }
+    if (!refundReason.trim()) {
+      note(false, "請填寫退款原因。");
+      return;
+    }
+    const req: RefundReq = {
+      id: `RF-${String(refunds.length + 1).padStart(3, "0")}`,
+      arId: ar.AR_ID,
+      amount: amt,
+      reason: refundReason.trim(),
+      status: "Pending",
+      at: new Date().toISOString(),
+    };
+    setRefunds((prev) => [req, ...prev]);
+    setRefundAmt("");
+    setRefundReason("");
+    note(true, `已送出退款申請 ${req.id}，待管理者核可。`);
+    setTab("refund");
+  }
+
+  function decideRefund(id: string, ok: boolean) {
+    if (!isAdmin) {
+      note(false, "僅管理者可核可／駁回退款。");
+      return;
+    }
+    setRefunds((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? { ...r, status: ok ? "Approved" : "Rejected" }
+          : r,
+      ),
+    );
+    note(
+      true,
+      ok
+        ? `${id} 已核可（過帳引擎下一階段接上）`
+        : `${id} 已駁回`,
+    );
   }
 
   function onExport() {
@@ -452,7 +566,10 @@ export default function ReceivablesPage() {
             ["invoice", "請款單"],
             ["ar", "應收帳款"],
             ["receipt", "收款銷帳"],
-            ["overdue", "逾期清單"],
+            ["overdue", "逾期"],
+            ["month", "月報"],
+            ["shift", "對班"],
+            ["refund", "退款"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -470,6 +587,10 @@ export default function ReceivablesPage() {
             {label}
             {id === "overdue" && overdueRows.length > 0
               ? ` (${overdueRows.length})`
+              : ""}
+            {id === "refund" &&
+            refunds.some((r) => r.status === "Pending")
+              ? ` (${refunds.filter((r) => r.status === "Pending").length})`
               : ""}
           </button>
         ))}
@@ -658,9 +779,7 @@ export default function ReceivablesPage() {
                         className="btn-primary"
                         disabled={!isAdmin}
                         title={isAdmin ? "確認後過帳並建立應收" : "需管理者確認過帳"}
-                        onClick={() =>
-                          setConfirm({ kind: "invoice", id: inv.Invoice_ID })
-                        }
+                        onClick={() => openConfirm("invoice", inv.Invoice_ID)}
                       >
                         確認過帳
                       </button>
@@ -859,9 +978,7 @@ export default function ReceivablesPage() {
                             type="button"
                             className="btn-primary text-sm"
                             disabled={!isAdmin}
-                            onClick={() =>
-                              setConfirm({ kind: "receipt", id: r.Receipt_ID })
-                            }
+                            onClick={() => openConfirm("receipt", r.Receipt_ID)}
                           >
                             確認銷帳
                           </button>
@@ -941,6 +1058,211 @@ export default function ReceivablesPage() {
         </section>
       )}
 
+      {tab === "month" && (
+        <section className="surface-panel space-y-3 p-4 sm:p-5">
+          <h2 className="font-display text-lg text-[var(--brand-deep)]">
+            應收月報
+          </h2>
+          <p className="text-xs text-[var(--muted)]">
+            依請款月份彙總 · 基準日 {asOf} · 收款率 {kpi.collectionRate}% · DSO{" "}
+            {kpi.dso}
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-[11px] text-[var(--muted)]">
+                  <th className="py-2 pr-2 font-medium">月份</th>
+                  <th className="py-2 pr-2 font-medium">筆數</th>
+                  <th className="py-2 pr-2 font-medium">請款額</th>
+                  <th className="py-2 pr-2 font-medium">已收</th>
+                  <th className="py-2 pr-2 font-medium">未收</th>
+                  <th className="py-2 font-medium">逾期</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthly.map((row) => (
+                  <tr
+                    key={row.month}
+                    className="border-b border-[var(--border-soft)]"
+                  >
+                    <td className="py-2.5 pr-2 font-medium">{row.month}</td>
+                    <td className="py-2.5 pr-2">{row.invoiceCount}</td>
+                    <td className="py-2.5 pr-2">{formatTwd(row.original)}</td>
+                    <td className="py-2.5 pr-2">{formatTwd(row.paid)}</td>
+                    <td className="py-2.5 pr-2">{formatTwd(row.balance)}</td>
+                    <td
+                      className={`py-2.5 ${
+                        row.overdue > 0 ? "text-[var(--danger)]" : ""
+                      }`}
+                    >
+                      {formatTwd(row.overdue)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {monthly.length === 0 && (
+              <p className="py-6 text-sm text-[var(--muted)]">尚無應收月報資料。</p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {tab === "shift" && (
+        <section className="surface-panel space-y-4 p-4 sm:p-5">
+          <div>
+            <h2 className="font-display text-lg text-[var(--brand-deep)]">
+              對班對帳
+            </h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              比對本班收款草稿、已過帳銷帳與銀行入帳提示。銀行入帳 ≠ 已正確沖帳。
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-[var(--radius-sm)] border border-[var(--border)] px-4 py-3">
+              <p className="text-[11px] text-[var(--muted)]">收款草稿合計</p>
+              <p className="mt-1 font-display text-xl text-[var(--brand-deep)]">
+                {formatTwd(shift.draftAmt)}
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-sm)] border border-[var(--border)] px-4 py-3">
+              <p className="text-[11px] text-[var(--muted)]">已過帳銷帳</p>
+              <p className="mt-1 font-display text-xl text-[var(--brand-deep)]">
+                {formatTwd(shift.postedAmt)}
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-sm)] border border-[var(--border)] px-4 py-3">
+              <p className="text-[11px] text-[var(--muted)]">未配對差額</p>
+              <p
+                className={`mt-1 font-display text-xl ${
+                  shift.unmatched != null && shift.unmatched !== 0
+                    ? "text-[var(--danger)]"
+                    : "text-[var(--brand-deep)]"
+                }`}
+              >
+                {shift.unmatched == null ? "—" : formatTwd(shift.unmatched)}
+              </p>
+            </div>
+          </div>
+          <label className="block max-w-xs text-sm">
+            <span className="text-[var(--muted)]">銀行入帳提示（人工輸入）</span>
+            <input
+              className="field mt-1 w-full"
+              inputMode="numeric"
+              placeholder="例如 3000"
+              value={bankHint}
+              onChange={(e) => setBankHint(e.target.value)}
+            />
+          </label>
+          {shift.bank != null && shift.unmatched !== 0 && (
+            <Notice kind="error">
+              銀行提示 {formatTwd(shift.bank)} 與已銷帳{" "}
+              {formatTwd(shift.postedAmt)} 不一致，請核對後再結班。
+            </Notice>
+          )}
+          {shift.bank != null && shift.unmatched === 0 && (
+            <Notice kind="info">銀行提示與已銷帳一致。</Notice>
+          )}
+        </section>
+      )}
+
+      {tab === "refund" && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="surface-panel space-y-3 p-4 sm:p-5">
+            <h2 className="font-display text-lg text-[var(--brand-deep)]">
+              退款申請
+            </h2>
+            <p className="text-xs text-[var(--muted)]">
+              送出後需管理者核可。核可後之過帳／沖回引擎下一階段接上。
+            </p>
+            <label className="block text-sm">
+              <span className="text-[var(--muted)]">應收</span>
+              <select
+                className="field mt-1 w-full"
+                value={refundAr}
+                onChange={(e) => setRefundAr(e.target.value)}
+              >
+                <option value="">選擇…</option>
+                {arItems
+                  .filter((a) => a.Status !== "Void")
+                  .map((a) => (
+                    <option key={a.AR_ID} value={a.AR_ID}>
+                      {a.AR_ID} · 未收 {formatTwd(arBalance(a.AR_ID))}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              <span className="text-[var(--muted)]">金額</span>
+              <input
+                className="field mt-1 w-full"
+                value={refundAmt}
+                onChange={(e) => setRefundAmt(e.target.value)}
+                inputMode="numeric"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="text-[var(--muted)]">原因</span>
+              <input
+                className="field mt-1 w-full"
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+              />
+            </label>
+            <button type="button" className="btn-primary" onClick={submitRefund}>
+              送出申請
+            </button>
+          </section>
+          <section className="surface-panel space-y-3 p-4 sm:p-5">
+            <h2 className="font-display text-lg text-[var(--brand-deep)]">
+              待核可清單
+            </h2>
+            <ul className="space-y-2">
+              {refunds.map((r) => (
+                <li
+                  key={r.id}
+                  className="rounded-[var(--radius-sm)] border border-[var(--border-soft)] px-3 py-2.5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium">
+                        {r.id} · {r.arId} · {formatTwd(r.amount)}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--muted)]">
+                        {r.reason} · {r.status}
+                      </p>
+                    </div>
+                    {r.status === "Pending" && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className="btn-primary text-sm"
+                          disabled={!isAdmin}
+                          onClick={() => decideRefund(r.id, true)}
+                        >
+                          核可
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost text-sm"
+                          disabled={!isAdmin}
+                          onClick={() => decideRefund(r.id, false)}
+                        >
+                          駁回
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))}
+              {refunds.length === 0 && (
+                <li className="text-sm text-[var(--muted)]">尚無退款申請。</li>
+              )}
+            </ul>
+          </section>
+        </div>
+      )}
+
       <p className="text-center text-xs text-[var(--muted)]">
         <Link href="/shipping/" className="underline-offset-2 hover:underline">
           出貨
@@ -959,20 +1281,67 @@ export default function ReceivablesPage() {
         </Link>
       </p>
 
-      <ConfirmDialog
-        open={Boolean(confirm)}
-        title={
-          confirm?.kind === "invoice" ? "確認請款過帳？" : "確認收款銷帳？"
-        }
-        message={
-          confirm?.kind === "invoice"
-            ? `將過帳 ${confirm.id} 並建立唯一應收。過帳後不可直接改金額或來源。`
-            : `將過帳 ${confirm?.id ?? ""} 並依分配沖抵應收。請確認憑證與金額無誤。`
-        }
-        confirmLabel="確認過帳"
-        onConfirm={runConfirm}
-        onCancel={() => setConfirm(null)}
-      />
+      {confirm && (
+        <div className="dialog-backdrop no-print" role="presentation">
+          <div
+            className="dialog-panel max-w-md"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="post-confirm-title"
+          >
+            <h2
+              id="post-confirm-title"
+              className="font-display text-lg text-[var(--brand-deep)]"
+            >
+              {confirm.kind === "invoice" ? "三人確認 · 請款過帳" : "三人確認 · 收款銷帳"}
+            </h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">
+              單據 {confirm.id}。過帳前請勾選製單、核對、過帳三關。
+            </p>
+            <ul className="mt-4 space-y-2 text-sm">
+              {(
+                [
+                  ["maker", "製單已完成（來源／金額／條件）"],
+                  ["checker", "核對無誤（客戶／憑證／餘額）"],
+                  ["poster", "過帳責任確認"],
+                ] as const
+              ).map(([key, label]) => (
+                <li key={key}>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={confirm[key]}
+                      onChange={(e) =>
+                        setConfirm({ ...confirm, [key]: e.target.checked })
+                      }
+                    />
+                    {label}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setConfirm(null)}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={
+                  !confirm.maker || !confirm.checker || !confirm.poster
+                }
+                onClick={runConfirm}
+              >
+                確認過帳
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

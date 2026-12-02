@@ -8,7 +8,6 @@ import {
   CommandPalette,
   useCommandPaletteHotkey,
 } from "@/components/CommandPalette";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useApp } from "@/lib/app-context";
 import { APP_VERSION, APP_VERSION_NOTE, isNavActive, NAV_GROUPS } from "@/lib/nav";
 import { roleLabel, roleShortLabel, roleWorkspaceTitle } from "@/lib/roles";
@@ -19,7 +18,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     currentUser,
     users,
     switchUser,
-    resetDemoData,
     persistLabel,
     hydrated,
     lastSavedAt,
@@ -28,7 +26,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [savedFlash, setSavedFlash] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
   const prevSaved = useRef<number | null>(null);
   const isAdmin = currentUser.Role === "Admin";
 
@@ -106,16 +103,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   return (
                     <div key={group.id} className="side-group">
                       <p className="side-group-label">{group.label}</p>
-                      <Link
-                        href="/acceptance/"
-                        data-active={isNavActive(pathname, "/acceptance")}
-                        className="side-link"
-                      >
-                        驗收區
-                      </Link>
                       <span
                         className="side-link-disabled"
-                        title="一般使用者看不到使用者設定"
+                        title="僅管理者可進入設定"
                       >
                         設定（無權限）
                       </span>
@@ -214,10 +204,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <kbd className="kbd ml-2 hidden sm:inline-flex">⌘K</kbd>
               </button>
 
-              <div className="role-chip hidden items-center gap-2 px-3 py-2 md:flex">
-                <span className="text-xs font-medium text-[var(--brand-deep)]">
-                  {currentUser.User_Name}
+              <label className="role-chip flex items-center gap-2 px-2.5 py-1.5">
+                <span className="hidden text-[10px] text-[var(--muted)] sm:inline">
+                  使用者
                 </span>
+                <select
+                  className="max-w-[11rem] border-0 bg-transparent py-0.5 text-xs font-medium text-[var(--brand-deep)] outline-none sm:max-w-[14rem]"
+                  value={currentUser.User_ID}
+                  onChange={(e) => handleSwitch(e.target.value)}
+                  aria-label="目前使用者"
+                  title="本機使用者（雲端登入接上後由此取代）"
+                >
+                  {users.map((u) => (
+                    <option
+                      key={u.User_ID}
+                      value={u.User_ID}
+                      disabled={!u.Is_Active}
+                    >
+                      {u.User_Name} · {roleShortLabel(u.Role)}
+                      {!u.Is_Active ? "（停用）" : ""}
+                    </option>
+                  ))}
+                </select>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                     isAdmin
@@ -227,45 +235,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   {roleLabel(currentUser.Role)}
                 </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] px-4 py-2 sm:px-5">
-              <label className="flex min-w-0 items-center gap-1.5 text-xs text-[var(--muted)]">
-                <span className="shrink-0">身分</span>
-                <select
-                  className="field min-w-0 py-1 text-xs sm:w-48"
-                  value={currentUser.User_ID}
-                  onChange={(e) => handleSwitch(e.target.value)}
-                  aria-label="切換模擬使用者"
-                >
-                  {users.map((u) => (
-                    <option
-                      key={u.User_ID}
-                      value={u.User_ID}
-                      disabled={!u.Is_Active}
-                    >
-                      {u.User_ID} {u.User_Name}｜{roleShortLabel(u.Role)}
-                      {!u.Is_Active ? "（已停用）" : ""}
-                    </option>
-                  ))}
-                </select>
               </label>
-              <button
-                type="button"
-                onClick={() => setResetOpen(true)}
-                className="text-xs text-[var(--muted)] underline-offset-4 transition hover:text-[var(--brand)] hover:underline"
-              >
-                重設樣本
-              </button>
               {switchMsg && (
-                <p className="text-xs text-[var(--danger)]" role="alert">
+                <p className="w-full text-xs text-[var(--danger)] sm:w-auto" role="alert">
                   {switchMsg}
                 </p>
               )}
-              <span className="ml-auto hidden text-[11px] text-[var(--muted)] sm:inline">
-                非正式登入 · 教學權限模擬
-              </span>
             </div>
           </header>
 
@@ -278,39 +253,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </main>
 
           <footer className="mx-auto max-w-6xl px-4 pb-8 pt-2 text-xs text-[var(--muted)] sm:px-5 no-print">
-            <p>
-              挪威的咖啡配銷 ERP · 建議流程：報價 → 轉訂單 → 出貨 → 庫存／應收 →
-              收款。系統說明請至{" "}
-              <Link
-                href="/acceptance/"
-                className="text-[var(--brand)] underline-offset-2 hover:underline"
-              >
-                驗收區
-              </Link>
-              。
-            </p>
-            <p className="mt-1 opacity-70" data-prod-feel-marker="prod-feel-20261113">
-              prod-feel-20261113
-            </p>
+            <p>挪威的咖啡 · 配銷 ERP {APP_VERSION}</p>
           </footer>
         </div>
       </div>
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
-
-      <ConfirmDialog
-        open={resetOpen}
-        title="重設樣本資料？"
-        message="會清除本機已修改資料，還原為較完整的示範資料量（含足夠列表分頁列數）。此操作無法復原。"
-        confirmLabel="重設樣本"
-        danger
-        onCancel={() => setResetOpen(false)}
-        onConfirm={() => {
-          resetDemoData();
-          setSwitchMsg(null);
-          setResetOpen(false);
-        }}
-      />
     </div>
   );
 }

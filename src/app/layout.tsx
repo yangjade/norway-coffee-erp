@@ -20,7 +20,7 @@ const notoSerif = Noto_Serif_TC({
 export const metadata: Metadata = {
   title: "挪威的咖啡｜配銷 ERP",
   description:
-    "挪威的咖啡配銷模組 — 客戶、商品、報價、訂單、出貨、庫存與應收的可操作教學系統",
+    "挪威的咖啡配銷 ERP — 客戶、商品、報價、訂單、出貨、庫存與應收收款",
 };
 
 export default function RootLayout({

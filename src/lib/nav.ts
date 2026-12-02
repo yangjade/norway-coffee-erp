@@ -56,12 +56,11 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/", label: "主頁總覽" },
       { href: "/settings", label: "設定", adminOnly: true },
-      { href: "/acceptance", label: "驗收區" },
     ],
   },
 ];
 
-export const APP_VERSION = "v1.6";
+export const APP_VERSION = "v1.7";
 export const APP_VERSION_NOTE = "應收／收款 · 本機備份";
 
 export const BREADCRUMB_LABELS: Record<string, string> = {

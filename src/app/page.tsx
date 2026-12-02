@@ -294,12 +294,9 @@ export default function HomePage() {
       </section>
 
       <section className="border-t border-[var(--border)] pt-6 text-sm leading-relaxed text-[var(--muted)]">
-        <p className="font-medium text-[var(--brand-deep)]">資料說明</p>
+        <p className="font-medium text-[var(--brand-deep)]">資料狀態</p>
         <p className="mt-1.5 text-xs sm:text-sm">
-          {persistLabel}（本機共用資料）· 基準日 {BASE_DATE} · 金額為新臺幣（不含稅運退）
-        </p>
-        <p className="mt-1.5 text-xs sm:text-sm">
-          建議流程：已接受報價 → 轉訂單 → 出貨揀貨確認 → 扣庫並產生應收 → 登記收款。
+          {persistLabel} · 基準日 {BASE_DATE} · 金額單位新臺幣
         </p>
       </section>
     </div>
