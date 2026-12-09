@@ -53,17 +53,14 @@ export function Notice({
       className={`rounded-[var(--radius)] border px-5 py-5 ${s.box}`}
       role={kind === "error" || kind === "denied" ? "alert" : undefined}
     >
-      <p
-        className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-[0.05em] ${s.tag}`}
-      >
-        {s.label}
-      </p>
-      {title && (
-        <p className="mt-3.5 text-sm font-medium leading-relaxed text-[var(--brand-deep)]">
-          {title}
+      {(title || kind === "error" || kind === "denied") && (
+        <p className="text-sm font-medium leading-relaxed text-[var(--brand-deep)]">
+          {title ?? s.label}
         </p>
       )}
-      <div className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+      <div
+        className={`${title || kind === "error" || kind === "denied" ? "mt-2" : ""} text-sm leading-relaxed text-[var(--muted)]`}
+      >
         {children}
       </div>
       {footnote && (

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AuthGate, useLogout } from "@/components/AuthGate";
+import { BrandMark, UserAvatar } from "@/components/BrandMark";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import {
   CommandPalette,
@@ -14,6 +16,20 @@ import { roleLabel, roleShortLabel, roleWorkspaceTitle } from "@/lib/roles";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isLogin =
+    pathname === "/login" ||
+    pathname === "/login/" ||
+    pathname.startsWith("/login/");
+
+  return (
+    <AuthGate>
+      {isLogin ? children : <AppChrome>{children}</AppChrome>}
+    </AuthGate>
+  );
+}
+
+function AppChrome({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const {
     currentUser,
     users,
@@ -22,10 +38,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     hydrated,
     lastSavedAt,
   } = useApp();
+  const logout = useLogout();
   const [switchMsg, setSwitchMsg] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const prevSaved = useRef<number | null>(null);
   const isAdmin = currentUser.Role === "Admin";
 
@@ -34,6 +52,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setSideOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    // 若「更多」內有作用中連結，自動展開
+    const more = NAV_GROUPS.find((g) => g.id === "more");
+    if (!more) return;
+    const hit = more.items.some(
+      (item) => (!item.adminOnly || isAdmin) && isNavActive(pathname, item.href),
+    );
+    if (hit) setMoreOpen(true);
+  }, [pathname, isAdmin]);
 
   useEffect(() => {
     if (!hydrated || lastSavedAt == null) return;
@@ -62,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       className={`erp-root min-h-screen ${isAdmin ? "role-admin" : "role-staff"}`}
       data-role={currentUser.Role}
       data-prod-feel="erp-chrome-v1"
+      data-simplify="layout-v19"
     >
       <div
         className={`role-band h-1 w-full ${
@@ -73,24 +102,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
 
       <div className="erp-frame">
-        {/* Sidebar */}
         <aside
           className={`erp-sidebar no-print ${sideOpen ? "is-open" : ""}`}
           aria-label="模組導覽"
         >
-          <div className="px-4 pb-3 pt-5">
-            <p className="brand-wordmark text-[1.2rem] leading-tight tracking-[0.04em]">
-              NORWAY COFFEE
-            </p>
-            <p className="mt-1 text-[13px] font-medium text-[#f3ebe3]">
-              挪威的咖啡
-            </p>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-[rgba(243,235,227,0.65)]">
-              ERP {APP_VERSION}
-            </p>
-            <p className="mt-0.5 text-[10px] leading-relaxed text-[rgba(243,235,227,0.45)]">
-              {APP_VERSION_NOTE}
-            </p>
+          <div className="flex items-start gap-3 px-4 pb-3 pt-5">
+            <BrandMark size={40} />
+            <div className="min-w-0">
+              <p className="brand-wordmark text-[1.05rem] leading-tight tracking-[0.04em]">
+                NORWAY COFFEE
+              </p>
+              <p className="mt-1 text-[13px] font-medium text-[#f3ebe3]">
+                挪威的咖啡
+              </p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-[rgba(243,235,227,0.65)]">
+                ERP {APP_VERSION}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-[rgba(243,235,227,0.45)]">
+                {APP_VERSION_NOTE}
+              </p>
+            </div>
           </div>
 
           <nav className="side-nav px-2 pb-6">
@@ -99,47 +130,75 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 (item) => !item.adminOnly || isAdmin,
               );
               if (items.length === 0) {
-                if (group.id === "system" && !isAdmin) {
+                if (group.id === "more" && !isAdmin) {
                   return (
                     <div key={group.id} className="side-group">
-                      <p className="side-group-label">{group.label}</p>
-                      <span
-                        className="side-link-disabled"
-                        title="僅管理者可進入設定"
+                      <button
+                        type="button"
+                        className="side-group-toggle"
+                        onClick={() => setMoreOpen((v) => !v)}
+                        aria-expanded={moreOpen}
                       >
-                        設定（無權限）
-                      </span>
+                        {group.label}
+                        <span className="text-[10px] opacity-70">
+                          {moreOpen ? "收合" : "展開"}
+                        </span>
+                      </button>
+                      {moreOpen && (
+                        <span className="side-link-disabled" title="僅管理者可進入設定">
+                          設定（無權限）
+                        </span>
+                      )}
                     </div>
                   );
                 }
                 return null;
               }
+
+              const collapsed = group.collapsed;
+              const showItems = !collapsed || moreOpen;
+
               return (
                 <div key={group.id} className="side-group">
-                  <p className="side-group-label">{group.label}</p>
-                  {items.map((item) => {
-                    const active = isNavActive(pathname, item.href);
-                    const href = item.href.includes("#")
-                      ? item.href
-                      : item.href === "/"
-                        ? "/"
-                        : `${item.href}/`;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={href}
-                        data-active={active}
-                        className="side-link"
-                      >
-                        {item.label}
-                        {item.adminOnly && (
-                          <span className="ml-auto text-[10px] text-[rgba(243,235,227,0.55)]">
-                            管理者
-                          </span>
-                        )}
-                      </Link>
-                    );
-                  })}
+                  {collapsed ? (
+                    <button
+                      type="button"
+                      className="side-group-toggle"
+                      onClick={() => setMoreOpen((v) => !v)}
+                      aria-expanded={moreOpen}
+                    >
+                      {group.label}
+                      <span className="text-[10px] opacity-70">
+                        {moreOpen ? "收合" : "展開"}
+                      </span>
+                    </button>
+                  ) : (
+                    <p className="side-group-label">{group.label}</p>
+                  )}
+                  {showItems &&
+                    items.map((item) => {
+                      const active = isNavActive(pathname, item.href);
+                      const href = item.href.includes("#")
+                        ? item.href
+                        : item.href === "/"
+                          ? "/"
+                          : `${item.href}/`;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={href}
+                          data-active={active}
+                          className="side-link"
+                        >
+                          {item.label}
+                          {item.adminOnly && (
+                            <span className="ml-auto text-[10px] text-[rgba(243,235,227,0.55)]">
+                              管理者
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
                 </div>
               );
             })}
@@ -205,15 +264,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
 
               <label className="role-chip flex items-center gap-2 px-2.5 py-1.5">
-                <span className="hidden text-[10px] text-[var(--muted)] sm:inline">
-                  使用者
-                </span>
+                <UserAvatar
+                  name={currentUser.User_Name}
+                  role={currentUser.Role}
+                  size={26}
+                />
                 <select
-                  className="max-w-[11rem] border-0 bg-transparent py-0.5 text-xs font-medium text-[var(--brand-deep)] outline-none sm:max-w-[14rem]"
+                  className="max-w-[10rem] border-0 bg-transparent py-0.5 text-xs font-medium text-[var(--brand-deep)] outline-none sm:max-w-[13rem]"
                   value={currentUser.User_ID}
                   onChange={(e) => handleSwitch(e.target.value)}
                   aria-label="目前使用者"
-                  title="本機使用者（雲端登入接上後由此取代）"
+                  title="本機使用者"
                 >
                   {users.map((u) => (
                     <option
@@ -227,7 +288,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ))}
                 </select>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  className={`hidden rounded-full px-2 py-0.5 text-[10px] font-medium sm:inline ${
                     isAdmin
                       ? "bg-[var(--brand-soft)] text-[var(--brand-deep)]"
                       : "bg-[var(--accent-soft)] text-[var(--wood)]"
@@ -236,6 +297,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {roleLabel(currentUser.Role)}
                 </span>
               </label>
+
+              <button
+                type="button"
+                className="btn-ghost px-2.5 py-1.5 text-xs"
+                onClick={logout}
+              >
+                登出
+              </button>
+
               {switchMsg && (
                 <p className="w-full text-xs text-[var(--danger)] sm:w-auto" role="alert">
                   {switchMsg}

@@ -89,26 +89,19 @@ export default function InventoryPage() {
       data-week10-marker="week10-inventory-20261118"
     >
       <PageHeader
-        title="庫存查詢與設定 (W10)"
-        description={`${WAREHOUSE_ID}｜挪威的咖啡教學倉 · 可用＝現有−保留`}
+        title="庫存查詢與設定"
+        description={`${WAREHOUSE_ID} · 可用＝現有−保留`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link href="/inventory/documents/" className="btn-ghost text-sm">
+            <Link href="/inventory/documents/" className="btn-primary text-sm">
               庫存單據
             </Link>
-            <Link href="/acceptance/#i01" className="btn-primary text-sm">
-              I 驗收
+            <Link href="/inventory/moves/" className="btn-ghost text-sm">
+              異動紀錄
             </Link>
           </div>
         }
       />
-
-      <Notice kind="info">
-        <strong className="text-[var(--brand-deep)]">第 11 週出貨</strong>
-        才會同時減少「現有量」與對應「保留量」。本週確認訂單只加保留、不扣現有。
-        資料在本機 localStorage；身分 {currentUser.User_Name}（{currentUser.Role}
-        ）{isAdmin ? "可改安全量／過帳" : "僅查詢與建草稿"}。
-      </Notice>
 
       <div className="inv-summary-grid">
         <div className="inv-summary-card" style={{ borderLeftColor: "#c4a574" }}>
@@ -164,7 +157,7 @@ export default function InventoryPage() {
             倉庫
             <select className="field mt-1 text-sm" value={WAREHOUSE_ID} disabled>
               <option value={WAREHOUSE_ID}>
-                {WAREHOUSE_ID}｜挪威的咖啡教學倉
+                {WAREHOUSE_ID}｜挪威的咖啡主倉
               </option>
             </select>
           </label>

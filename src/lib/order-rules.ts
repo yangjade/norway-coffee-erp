@@ -1,4 +1,4 @@
-import { addDays, todayLocalDate } from "./quotation-rules";
+import { TAX_RATE, addDays, todayLocalDate } from "./quotation-rules";
 import type {
   AppUser,
   Customer,
@@ -96,7 +96,10 @@ export function computeLineAmount(
   return Math.round(qty * unitPrice * (1 - discountRate / 100));
 }
 
-export function computeOrderMoney(details: SalesOrderDetail[], taxRate = 0.05) {
+export function computeOrderMoney(
+  details: SalesOrderDetail[],
+  taxRate = TAX_RATE,
+) {
   const subtotal = details.reduce((s, d) => s + d.Line_Amount, 0);
   const taxAmount = Math.round(subtotal * taxRate);
   return {
@@ -125,13 +128,13 @@ export function ensureOrderShape(raw: SalesOrder): SalesOrder {
     raw.Subtotal != null && raw.Tax_Amount != null
       ? {
           Subtotal: raw.Subtotal,
-          Tax_Rate: raw.Tax_Rate ?? 0.05,
+          Tax_Rate: raw.Tax_Rate ?? TAX_RATE,
           Tax_Amount: raw.Tax_Amount,
           Total_Amount: raw.Total_Amount,
         }
       : {
           Subtotal: raw.Total_Amount,
-          Tax_Rate: 0.05,
+          Tax_Rate: TAX_RATE,
           Tax_Amount: 0,
           Total_Amount: raw.Total_Amount,
         };
@@ -213,7 +216,7 @@ export function convertQuoteToOrder(
     promisedDate?: string;
   },
 ): OrderActionResult {
-  const asOf = options?.asOfDate ?? WEEK8_BUSINESS_DATE;
+  const asOf = options?.asOfDate ?? todayLocalDate();
 
   const existing = orderAlreadyFromQuote(orders, quote.Quote_ID);
   if (existing) {
@@ -300,7 +303,7 @@ export function convertQuoteToOrder(
     };
   });
 
-  const money = computeOrderMoney(details, quote.Tax_Rate || 0.05);
+  const money = computeOrderMoney(details, quote.Tax_Rate || TAX_RATE);
   const order: SalesOrder = {
     Order_ID: orderId,
     Order_Date: asOf,
@@ -390,7 +393,7 @@ export function updateDraftOrder(
     return { ok: false, message: "承諾交貨日不可早於訂單日。" };
   }
 
-  const money = computeOrderMoney(nextDetails, order.Tax_Rate || 0.05);
+  const money = computeOrderMoney(nextDetails, order.Tax_Rate || TAX_RATE);
   const next: SalesOrder = {
     ...order,
     Requested_Date: requested,

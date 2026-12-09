@@ -16,11 +16,10 @@ import { SectionTitle } from "./ReturnUi";
 export function ReturnApplyForm({
   onCreated,
   onResult,
-  onSeed,
 }: {
   onCreated: (returnId: string) => void;
   onResult: (ok: boolean, message: string) => void;
-  onSeed: () => void;
+  onSeed?: () => void;
 }) {
   const app = useApp();
   const { shipments, shipmentDetails, invoices, invoiceDetails, arItems, returnBook, customerName } = app;
@@ -103,10 +102,7 @@ export function ReturnApplyForm({
         </SectionTitle>
         {eligible.length === 0 && (
           <div className="rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] px-4 py-6 text-center text-sm text-[var(--muted)]">
-            目前沒有可退貨的已請款出貨。
-            <button type="button" className="ml-1 underline" onClick={onSeed}>
-              載入第13週範例
-            </button>
+            目前沒有可退貨的已請款出貨。請至設定載入示範資料。
           </div>
         )}
         <ul className="space-y-2">

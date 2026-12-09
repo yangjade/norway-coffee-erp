@@ -13,13 +13,10 @@ import {
   receiptStatusLabelZh,
   W12_PAYMENT_TERMS,
 } from "@/lib/finance-rules";
-import {
-  W12_DEMO_AR,
-  W12_DEMO_INV,
-  W12_READY_SHIP,
-} from "@/lib/week12-finance-seed";
+import { W12_READY_SHIP } from "@/lib/week12-finance-seed";
 import { todayLocalDate } from "@/lib/quotation-rules";
 import { Notice } from "@/components/Notice";
+import { PageToolbar } from "@/components/OverflowMenu";
 import { useToast } from "@/components/ToastProvider";
 import type { ARPayStatus, InvoiceStatus, ReceiptStatus } from "@/lib/types";
 
@@ -92,7 +89,6 @@ export default function ReceivablesPage() {
     allocations,
     shipments,
     customerName,
-    loadWeek12Examples,
     createInvoiceFromShipment,
     postInvoiceDoc,
     voidInvoiceDoc,
@@ -246,15 +242,6 @@ export default function ReceivablesPage() {
       title: ok ? "完成" : "無法執行",
       message: msg,
     });
-  }
-
-  function seedDemo() {
-    const r = loadWeek12Examples();
-    note(r.ok, r.message ?? "已載入示範資料");
-    setAsOf(today);
-    setSelectedInvoice(W12_DEMO_INV);
-    setSelectedAr(W12_DEMO_AR);
-    setTab("invoice");
   }
 
   function draftInvoice(shipmentId: string) {
@@ -436,7 +423,7 @@ export default function ReceivablesPage() {
             應收與收款
           </h1>
           <p className="mt-1.5 max-w-xl text-sm text-[var(--muted)]">
-            出貨後請款 → 應收 → 收款銷帳。資料存於本機瀏覽器，可匯出／匯入備份。
+            出貨後請款 → 應收 → 收款銷帳
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -449,32 +436,38 @@ export default function ReceivablesPage() {
               onChange={(e) => setAsOf(e.target.value)}
             />
           </label>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => {
-              const ready =
-                billableShipments.find((s) => s.Shipment_ID === W12_READY_SHIP) ??
-                billableShipments[0];
-              if (!ready) {
-                note(false, "目前沒有可請款的已過帳出貨。請先載入示範資料。");
-                return;
-              }
-              draftInvoice(ready.Shipment_ID);
-            }}
-          >
-            從出貨建立請款
-          </button>
-          <button type="button" className="btn-ghost" onClick={onExport}>
-            匯出
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={() => fileRef.current?.click()}
-          >
-            匯入
-          </button>
+          <PageToolbar
+            primary={
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  const ready =
+                    billableShipments.find((s) => s.Shipment_ID === W12_READY_SHIP) ??
+                    billableShipments[0];
+                  if (!ready) {
+                    note(
+                      false,
+                      "目前沒有可請款的已過帳出貨。請至設定載入示範資料。",
+                    );
+                    return;
+                  }
+                  draftInvoice(ready.Shipment_ID);
+                }}
+              >
+                從出貨建立請款
+              </button>
+            }
+            secondary={[
+              { id: "export", label: "匯出備份", onSelect: onExport },
+              {
+                id: "import",
+                label: "匯入備份",
+                onSelect: () => fileRef.current?.click(),
+              },
+              { id: "settings", label: "設定／示範資料", href: "/settings/" },
+            ]}
+          />
           <input
             ref={fileRef}
             type="file"
@@ -609,11 +602,6 @@ export default function ReceivablesPage() {
                   從已過帳且尚未請款的出貨建立草稿；過帳後產生唯一應收。
                 </p>
               </div>
-              {invoices.length === 0 && (
-                <button type="button" className="btn-ghost text-sm" onClick={seedDemo}>
-                  載入示範資料
-                </button>
-              )}
             </div>
 
             <div>
@@ -623,19 +611,7 @@ export default function ReceivablesPage() {
               <ul className="mt-2 space-y-2">
                 {billableShipments.length === 0 && (
                   <li className="rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] px-3 py-4 text-sm text-[var(--muted)]">
-                    沒有可請款出貨。
-                    {invoices.length === 0 && (
-                      <>
-                        {" "}
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={seedDemo}
-                        >
-                          載入示範資料
-                        </button>
-                      </>
-                    )}
+                    沒有可請款出貨。可至設定載入示範資料。
                   </li>
                 )}
                 {billableShipments.map((s) => (

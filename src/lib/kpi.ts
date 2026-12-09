@@ -1,4 +1,4 @@
-import { BASE_DATE } from "./sample-data";
+import { todayLocalDate } from "./quotation-rules";
 import type { Customer, SalesOrder } from "./types";
 
 export interface DashboardKpi {
@@ -8,11 +8,11 @@ export interface DashboardKpi {
   pendingShipmentCount: number;
 }
 
-/** 首頁 KPI：已確認訂單數／金額；待出貨＝已確認且未扣庫 */
+/** 首頁 KPI：以系統今日（本機日）為準；待出貨＝已確認且未扣庫 */
 export function computeKpi(
   customerList: Customer[],
   orderList: SalesOrder[],
-  baseDate: string = BASE_DATE,
+  baseDate: string = todayLocalDate(),
 ): DashboardKpi {
   const customerCount = new Set(customerList.map((c) => c.Customer_ID)).size;
 
@@ -23,10 +23,8 @@ export function computeKpi(
 
   return {
     customerCount,
-    todayValidOrderCount: todayValid.length || confirmed.length,
-    todayValidOrderAmount: (
-      todayValid.length ? todayValid : confirmed
-    ).reduce((sum, o) => sum + o.Total_Amount, 0),
+    todayValidOrderCount: todayValid.length,
+    todayValidOrderAmount: todayValid.reduce((sum, o) => sum + o.Total_Amount, 0),
     pendingShipmentCount: pendingShipment.length,
   };
 }

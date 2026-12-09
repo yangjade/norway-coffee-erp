@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useApp } from "@/lib/app-context";
 import { formatTwd } from "@/lib/format";
 import { W13_DATASETS } from "@/lib/week13-returns-seed";
@@ -11,7 +12,7 @@ const EXPECTED: Record<string, { outstanding: number; refund: number }> = {
   C: { outstanding: 0, refund: 1134 },
 };
 
-export function ReturnScenarioBoard({ onSeed }: { onSeed: () => void }) {
+export function ReturnScenarioBoard() {
   const app = useApp();
   const rows = W13_DATASETS.filter((d) => d.key !== "Q").map((d) => {
     const exists = app.arItems.some((a) => a.AR_ID === d.arId);
@@ -33,9 +34,9 @@ export function ReturnScenarioBoard({ onSeed }: { onSeed: () => void }) {
             三種收款情境對帳
           </SectionTitle>
           {missing && (
-            <button type="button" className="btn-primary text-sm" onClick={onSeed}>
-              載入第13週範例
-            </button>
+            <Link href="/settings/" className="btn-ghost text-sm">
+              至設定載入示範
+            </Link>
           )}
         </div>
         <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-soft)]">
