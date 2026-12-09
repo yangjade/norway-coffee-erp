@@ -246,7 +246,8 @@ export type StockMoveType =
   | "出貨扣庫"
   | "Sales_Shipment"
   | "取消還原"
-  | "手動調整";
+  | "手動調整"
+  | "退貨入庫";
 
 /** 第 11 週：出貨單過帳狀態 */
 export type ShipmentStatus = "Draft" | "Posted" | "Cancelled";

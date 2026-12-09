@@ -95,6 +95,22 @@ import {
 } from "./shipment-rules";
 import { applyWeek11ShippingDemo } from "./week11-shipping-seed";
 import {
+  applyReturnCommand,
+  arFinanceCard,
+  creditedOfAr,
+  emptyReturnBook,
+  normalizeReturnBook,
+  type ArFinanceCard,
+  type ReturnBook,
+  type ReturnCommand,
+  type ReturnResult,
+} from "./return-rules";
+import {
+  applyWeek13Sources,
+  week13DemoBook,
+  week13LabBook,
+} from "./week13-returns-seed";
+import {
   applyWeek12FinanceDemo,
   applyWeek12FinanceLab,
   W12_DEMO_AR,
@@ -173,6 +189,7 @@ interface PersistedState {
   receipts: Receipt[];
   allocations: Allocation[];
   financeAudits: FinanceAudit[];
+  returnBook: ReturnBook;
   orderAudits: OrderAuditEntry[];
   currentUserId: string;
 }
@@ -357,6 +374,12 @@ interface AppContextValue {
     id: string,
   ) => FinanceActionResult;
   peekNextQuoteId: () => string;
+  returnBook: ReturnBook;
+  dispatchReturn: (cmd: ReturnCommand) => ReturnResult;
+  returnFinance: (arId: string) => ArFinanceCard;
+  arCredited: (arId: string) => number;
+  loadWeek13Examples: () => { ok: boolean; message: string };
+  prepareWeek13Lab: () => { ok: boolean; message: string };
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -383,6 +406,7 @@ function cloneSeed(): Omit<PersistedState, "version"> {
     receipts: [],
     allocations: [],
     financeAudits: [],
+    returnBook: emptyReturnBook(),
     orderAudits: [],
     currentUserId: "U001",
   };
@@ -519,6 +543,7 @@ function migrateFromLegacy(parsed: {
     receipts: [],
     allocations: [],
     financeAudits: [],
+    returnBook: emptyReturnBook(),
     orderAudits: Array.isArray(extra.orderAudits)
       ? extra.orderAudits.map((a) => ({ ...a }))
       : [],
@@ -619,6 +644,7 @@ function readStorage(): PersistedState | null {
         financeAudits: Array.isArray(full.financeAudits)
           ? (full.financeAudits as FinanceAudit[])
           : [],
+        returnBook: normalizeReturnBook(full.returnBook),
         orderAudits: Array.isArray(full.orderAudits)
           ? (full.orderAudits as OrderAuditEntry[])
           : [],
@@ -684,6 +710,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [orderAudits, setOrderAudits] = useState<OrderAuditEntry[]>(
     seed.orderAudits,
   );
+  const [returnBook, setReturnBook] = useState<ReturnBook>(seed.returnBook);
+  const returnBookRef = useRef(returnBook);
+  returnBookRef.current = returnBook;
   const [currentUserId, setCurrentUserId] = useState(seed.currentUserId);
   const ordersRef = useRef(orders);
   const orderDetailsRef = useRef(orderDetails);
@@ -803,6 +832,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ? (src as PersistedState).financeAudits
         : [];
       const auditsSafe = Array.isArray(src.orderAudits) ? src.orderAudits : [];
+      returnBookRef.current = normalizeReturnBook((src as PersistedState).returnBook);
 
       usersRef.current = usersSafe.map((u) => ({ ...u }));
       ordersRef.current = ordersSafe.map((o) => ({ ...o }));
@@ -857,6 +887,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAllocations(allocationsRef.current);
       setFinanceAudits(financeAuditsRef.current);
       setOrderAudits(orderAuditsRef.current);
+      setReturnBook(returnBookRef.current);
       setCurrentUserId(activeId);
       writeStorage({
         version: STORAGE_VERSION,
@@ -880,6 +911,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         receipts: receiptsRef.current,
         allocations: allocationsRef.current,
         financeAudits: financeAuditsRef.current,
+        returnBook: returnBookRef.current,
         orderAudits: orderAuditsRef.current,
         currentUserId: activeId,
       });
@@ -909,6 +941,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         allocationsRef.current = seedData.allocations ?? [];
         financeAuditsRef.current = seedData.financeAudits ?? [];
         orderAuditsRef.current = [];
+        returnBookRef.current = emptyReturnBook();
+        setReturnBook(returnBookRef.current);
         currentUserIdRef.current = "U001";
         setUsers(seedData.users);
         setOrders(seedData.orders);
@@ -965,6 +999,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       receipts,
       allocations,
       financeAudits,
+      returnBook,
       orderAudits,
       currentUserId,
     });
@@ -992,6 +1027,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     receipts,
     allocations,
     financeAudits,
+    returnBook,
     currentUserId,
   ]);
 
@@ -1026,6 +1062,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setReceipts((parsed.receipts ?? []).map((r) => ({ ...r })));
         setAllocations((parsed.allocations ?? []).map((r) => ({ ...r })));
         setFinanceAudits((parsed.financeAudits ?? []).map((r) => ({ ...r })));
+        returnBookRef.current = normalizeReturnBook(parsed.returnBook);
+        setReturnBook(returnBookRef.current);
         setCurrentUserId(parsed.currentUserId);
         setLastSavedAt(Date.now());
       } catch {
@@ -1991,8 +2029,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAllocations(next.allocations ?? []);
       setFinanceAudits(next.financeAudits ?? []);
       setOrderAudits(next.orderAudits ?? []);
+      returnBookRef.current = normalizeReturnBook(next.returnBook);
+      setReturnBook(returnBookRef.current);
       setCurrentUserId(next.currentUserId);
-      writeStorage({ version: STORAGE_VERSION, ...next });
+      writeStorage({
+        version: STORAGE_VERSION,
+        ...next,
+        returnBook: returnBookRef.current,
+      });
       setSimLoadError(false);
       setLastSavedAt(Date.now());
     },
@@ -2169,6 +2213,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       receipts: receiptsRef.current,
       allocations: allocationsRef.current,
       financeAudits: financeAuditsRef.current,
+      returnBook: returnBookRef.current,
       orderAudits: orderAuditsRef.current,
       currentUserId: currentUserIdRef.current,
     };
@@ -2195,6 +2240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!Array.isArray(rest.receipts)) rest.receipts = [];
           if (!Array.isArray(rest.allocations)) rest.allocations = [];
           if (!Array.isArray(rest.financeAudits)) rest.financeAudits = [];
+          rest.returnBook = normalizeReturnBook(rest.returnBook);
           applySeedLike(rest as Omit<PersistedState, "version">);
           return {
             ok: true,
@@ -2289,26 +2335,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [applySeedLike, switchUser]);
 
   const financeKpi = useCallback(
-    (asOfDate: string = W12_BUSINESS_DATE) =>
-      computeFinanceKpi(
+    (asOfDate: string = W12_BUSINESS_DATE) => {
+      const base = computeFinanceKpi(
         invoicesRef.current,
         arItemsRef.current,
         receiptsRef.current,
         allocationsRef.current,
         asOfDate,
-      ),
+      );
+      const book = returnBookRef.current;
+      if (!book.credits.length) return base;
+      // 退貨折讓減少應收；退款另列，不倒改有效收款
+      let ending = 0;
+      let overdue = 0;
+      for (const ar of arItemsRef.current) {
+        if (ar.Status === "Void" || ar.Invoice_Date > asOfDate) continue;
+        const credited = book.credits
+          .filter((c) => c.AR_ID === ar.AR_ID && c.Posted_At.slice(0, 10) <= asOfDate)
+          .reduce((t, c) => t + c.Total_Amount, 0);
+        const paid = paidOfAr(ar.AR_ID, receiptsRef.current, allocationsRef.current, asOfDate);
+        const bal = Math.max(0, ar.Original_Amount - credited - paid);
+        ending += bal;
+        if (bal > 0 && ar.Due_Date < asOfDate) overdue += bal;
+      }
+      return { ...base, endingBalance: ending, overdueBalance: overdue };
+    },
     [],
   );
 
   const arBalance = useCallback((arId: string, asOfDate?: string) => {
     const ar = arItemsRef.current.find((a) => a.AR_ID === arId);
     if (!ar) return 0;
-    return balanceOfAr(
-      ar,
-      receiptsRef.current,
-      allocationsRef.current,
-      asOfDate,
-    );
+    const credited = creditedOfAr(returnBookRef.current, arId);
+    if (!credited) {
+      return balanceOfAr(ar, receiptsRef.current, allocationsRef.current, asOfDate);
+    }
+    if (ar.Status === "Void") return 0;
+    if (asOfDate && ar.Invoice_Date > asOfDate) return 0;
+    const paid = paidOfAr(arId, receiptsRef.current, allocationsRef.current, asOfDate);
+    return Math.max(0, ar.Original_Amount - credited - paid);
   }, []);
 
   const arPaid = useCallback((arId: string, asOfDate?: string) => {
@@ -2476,7 +2541,102 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeUser],
   );
 
+  const dispatchReturn = useCallback(
+    (cmd: ReturnCommand): ReturnResult => {
+      const now = new Date().toISOString();
+      const result = applyReturnCommand(
+        {
+          book: returnBookRef.current,
+          user: activeUser(),
+          products: productsRef.current,
+          stockMoves: stockMovesRef.current,
+          shipments: shipmentsRef.current,
+          shipmentDetails: shipmentDetailsRef.current,
+          invoices: invoicesRef.current,
+          invoiceDetails: invoiceDetailsRef.current,
+          arItems: arItemsRef.current,
+          receipts: receiptsRef.current,
+          allocations: allocationsRef.current,
+          now,
+          today: todayLocalDate(),
+        },
+        cmd,
+      );
+      // 單據、庫存與異動同步寫入 ref，重複點擊會看到已過帳狀態而被拒
+      if (result.book) {
+        returnBookRef.current = result.book;
+        setReturnBook(result.book);
+      }
+      if (result.ok && result.products) {
+        productsRef.current = result.products;
+        setProducts(result.products);
+      }
+      if (result.ok && result.stockMoves) {
+        stockMovesRef.current = result.stockMoves;
+        setStockMoves(result.stockMoves);
+      }
+      return result;
+    },
+    [activeUser],
+  );
+
+  const returnFinance = useCallback(
+    (arId: string) =>
+      arFinanceCard(arId, {
+        book: returnBookRef.current,
+        arItems: arItemsRef.current,
+        receipts: receiptsRef.current,
+        allocations: allocationsRef.current,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [returnBook, arItems, receipts, allocations],
+  );
+
+  const arCredited = useCallback(
+    (arId: string) => creditedOfAr(returnBookRef.current, arId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [returnBook],
+  );
+
+  const week13Base = useCallback(
+    () =>
+      applyWeek12FinanceDemo({
+        ...cloneSeed(),
+        invoices: [],
+        invoiceDetails: [],
+        arItems: [],
+        receipts: [],
+        allocations: [],
+        financeAudits: [],
+      }),
+    [],
+  );
+
+  const loadWeek13Examples = useCallback(() => {
+    applySeedLike(applyWeek13Sources(week13Base(), week13DemoBook()));
+    return {
+      ok: true,
+      message:
+        "已載入第13週範例：A 未收款／B 已收 3,000／C 已收 8,820 三張獨立請款，含待審核、運送中、員工草稿與已結案退貨",
+    };
+  }, [applySeedLike, week13Base]);
+
+  const prepareWeek13Lab = useCallback(() => {
+    applySeedLike(applyWeek13Sources(week13Base(), week13LabBook()));
+    switchUser("U002");
+    return {
+      ok: true,
+      message: "第13週驗收起點：A／B／C／Q 原出貨與請款就緒，P002 11/0/11",
+    };
+  }, [applySeedLike, week13Base, switchUser]);
+
   const value: AppContextValue = {
+    returnBook,
+    dispatchReturn,
+    returnFinance,
+    arCredited,
+    loadWeek13Examples,
+    prepareWeek13Lab,
     currentUserId,
     currentUser,
     users,
