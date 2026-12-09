@@ -102,6 +102,7 @@ export default function ReceivablesPage() {
     financeKpi,
     arBalance,
     arPaid,
+    arCredited,
     exportDemoJson,
     importDemoJson,
   } = useApp();
@@ -820,6 +821,7 @@ export default function ReceivablesPage() {
                   <th className="py-2 pr-2 font-medium">請款</th>
                   <th className="py-2 pr-2 font-medium">客戶</th>
                   <th className="py-2 pr-2 font-medium">原額</th>
+                  <th className="py-2 pr-2 font-medium">退貨調整</th>
                   <th className="py-2 pr-2 font-medium">已沖</th>
                   <th className="py-2 pr-2 font-medium">未收</th>
                   <th className="py-2 pr-2 font-medium">到期</th>
@@ -847,6 +849,9 @@ export default function ReceivablesPage() {
                       </td>
                       <td className="py-2.5 pr-2">
                         {formatTwd(ar.Original_Amount)}
+                      </td>
+                      <td className="py-2.5 pr-2 text-[var(--muted)]">
+                        {arCredited(ar.AR_ID) ? `−${formatTwd(arCredited(ar.AR_ID))}` : "—"}
                       </td>
                       <td className="py-2.5 pr-2">{formatTwd(paid)}</td>
                       <td className="py-2.5 pr-2 font-medium">

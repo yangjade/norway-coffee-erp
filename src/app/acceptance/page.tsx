@@ -12,10 +12,11 @@ export default function AcceptancePage() {
       data-week10-marker="week10-inventory-20261118"
       data-week11-marker="week11-shipping-20261125"
       data-week12-marker="week12-invoice-ar-20261202"
+      data-week13-marker="week13-returns-20261209"
     >
       <PageHeader
         title="驗收總覽"
-        description="客戶／訂單／庫存／出貨／發票應收。一次重置即可課堂演示。"
+        description="客戶／訂單／庫存／出貨／發票應收／退貨。一次重置即可課堂演示。"
       />
       <Notice kind="info">
         <div className="flex flex-wrap gap-3 text-sm">
@@ -33,6 +34,9 @@ export default function AcceptancePage() {
           </a>
           <a className="text-[var(--brand)] underline" href="#w12">
             T01–T12 發票應收
+          </a>
+          <a className="text-[var(--brand)] underline" href="#w13">
+            T01–T12 退貨逆物流
           </a>
         </div>
         <p className="mt-2 text-xs text-[var(--muted)]">

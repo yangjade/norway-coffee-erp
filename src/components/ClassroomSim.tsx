@@ -6,6 +6,7 @@ import { Week8Acceptance } from "@/components/Week8Acceptance";
 import { Week10Acceptance } from "@/components/Week10Acceptance";
 import { Week11Acceptance } from "@/components/Week11Acceptance";
 import { Week12Acceptance } from "@/components/Week12Acceptance";
+import { Week13Acceptance } from "@/components/Week13Acceptance";
 import { WeekTAcceptance } from "@/components/WeekTAcceptance";
 import { useApp } from "@/lib/app-context";
 import { BASE_DATE } from "@/lib/sample-data";
@@ -430,6 +431,8 @@ export function ClassroomSim({ embedded = false }: { embedded?: boolean }) {
           <Week11Acceptance />
 
           <Week12Acceptance />
+
+          <Week13Acceptance />
 
           <div className="border-t border-[var(--border)] px-4 pb-1 pt-3 sm:px-5">
             <p className="text-[11px] font-medium tracking-[0.08em] text-[var(--brand)]">

@@ -19,7 +19,14 @@ export default function HomePage() {
     users,
     customerName,
     persistLabel,
+    returnBook,
   } = useApp();
+  const openReturns = returnBook.headers.filter(
+    (h) =>
+      !h.Closed &&
+      h.Approval_Status !== "Rejected" &&
+      h.Approval_Status !== "Cancelled",
+  ).length;
   const isAdmin = currentUser.Role === "Admin";
   const activity = useRecentActivity(10);
 
@@ -122,6 +129,9 @@ export default function HomePage() {
         </Link>
         <Link href="/receivables/" className="shortcut-chip">
           逾期應收 <strong>{overdueAr.length}</strong>
+        </Link>
+        <Link href="/returns/" className="shortcut-chip">
+          退貨處理中 <strong>{openReturns}</strong>
         </Link>
         <Link href="/quotations/?status=Draft" className="shortcut-chip">
           草稿報價 <strong>{draftQuotes.length}</strong>
@@ -227,12 +237,13 @@ export default function HomePage() {
           <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)]">
             以待出貨與訂單查詢為主；客戶可維護基本資料（信控欄位唯讀）。
           </p>
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             {[
               { href: "/orders", label: "查訂單", hint: "表頭與明細" },
               { href: "/shipping", label: "出貨揀貨", hint: "待出貨" },
               { href: "/inventory", label: "庫存", hint: "On_Hand" },
               { href: "/receivables", label: "應收", hint: "收款" },
+              { href: "/returns", label: "退貨", hint: "逆物流" },
             ].map((q) => (
               <Link key={q.href} href={q.href} className="quick-tile">
                 <p className="text-sm font-medium text-[var(--brand-deep)]">

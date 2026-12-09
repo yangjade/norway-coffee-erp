@@ -48,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/shipping", label: "出貨配送" },
       { href: "/receivables", label: "應收與收款" },
+      { href: "/returns", label: "退貨與售後" },
     ],
   },
   {
@@ -60,8 +61,8 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export const APP_VERSION = "v1.7";
-export const APP_VERSION_NOTE = "應收／收款 · 本機備份";
+export const APP_VERSION = "v1.8";
+export const APP_VERSION_NOTE = "退貨與逆物流 · 應收調整";
 
 export const BREADCRUMB_LABELS: Record<string, string> = {
   "": "主頁",
@@ -78,6 +79,7 @@ export const BREADCRUMB_LABELS: Record<string, string> = {
   reservations: "訂單保留",
   shipping: "出貨配送",
   receivables: "應收與收款",
+  returns: "退貨與售後",
   settings: "設定",
   acceptance: "驗收區",
   new: "新增",
