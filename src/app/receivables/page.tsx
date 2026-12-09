@@ -496,12 +496,12 @@ export default function ReceivablesPage() {
           <button
             key={k.label}
             type="button"
-            className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left"
+            className="kpi-card rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-left sm:px-4"
             onClick={k.onClick}
           >
-            <p className="text-[11px] text-[var(--muted)]">{k.label}</p>
+            <p className="kpi-label text-[11px] text-[var(--muted)]">{k.label}</p>
             <p
-              className={`mt-1 font-display text-2xl ${
+              className={`kpi-value mt-1.5 font-display text-xl sm:text-2xl ${
                 k.danger ? "text-[var(--danger)]" : "text-[var(--brand-deep)]"
               }`}
             >

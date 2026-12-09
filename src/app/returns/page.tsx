@@ -148,14 +148,14 @@ export default function ReturnsPage() {
           <button
             key={k.label}
             type="button"
-            className="rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--surface)] px-4 py-3 text-left transition hover:border-[var(--brand)]/30"
+            className="kpi-card rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--surface)] px-3 py-3 text-left transition hover:border-[var(--brand)]/30 sm:px-4"
             onClick={() => {
               setStageF(k.f);
               setTab("list");
             }}
           >
-            <p className="text-[11px] text-[var(--muted)]">{k.label}</p>
-            <p className={`mt-1 font-display text-2xl tabular-nums ${k.danger ? "text-[var(--danger)]" : "text-[var(--brand-deep)]"}`}>
+            <p className="kpi-label text-[11px] text-[var(--muted)]">{k.label}</p>
+            <p className={`kpi-value mt-1.5 font-display text-xl tabular-nums sm:text-2xl ${k.danger ? "text-[var(--danger)]" : "text-[var(--brand-deep)]"}`}>
               {k.value}
             </p>
           </button>

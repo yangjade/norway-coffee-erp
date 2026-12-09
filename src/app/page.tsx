@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { ActivityTimeline, useRecentActivity } from "@/components/ActivityTimeline";
 import { Notice } from "@/components/Notice";
 import { PageToolbar } from "@/components/OverflowMenu";
@@ -11,6 +12,13 @@ import { todayLocalDate } from "@/lib/quotation-rules";
 import { roleLabel, roleWorkspaceTitle } from "@/lib/roles";
 
 export default function HomePage() {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== "#reports") return;
+    const el = document.getElementById("reports");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
   const {
     kpi,
     orders,
@@ -101,18 +109,18 @@ export default function HomePage() {
           <div
             key={k.label}
             data-lead={i === 0 ? "true" : undefined}
-            className={`kpi-cell px-4 py-4 sm:px-5 sm:py-5 ${
+            className={`kpi-cell px-3 py-3.5 sm:px-5 sm:py-5 ${
               i < 2 ? "border-b border-[var(--border-soft)] lg:border-b-0" : ""
             } ${i % 2 === 0 ? "border-r border-[var(--border-soft)]" : ""} ${
               i < 3 ? "lg:border-r lg:border-[var(--border-soft)]" : "lg:border-r-0"
             }`}
           >
-            <p className="text-[11px] tracking-[0.06em] text-[var(--muted)]">
+            <p className="kpi-label text-[11px] text-[var(--muted)]">
               {k.label}
             </p>
-            <p className="font-display mt-2 flex items-baseline gap-1.5 text-[1.7rem] tabular-nums text-[var(--brand-deep)] sm:text-[1.9rem]">
+            <p className="font-display kpi-value mt-2.5 text-[1.45rem] text-[var(--brand-deep)] sm:text-[1.9rem]">
               {k.value}
-              <span className="text-xs font-normal tracking-normal text-[var(--muted)]">
+              <span className="ml-1.5 text-xs font-normal tracking-normal text-[var(--muted)]">
                 {k.unit}
               </span>
             </p>

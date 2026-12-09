@@ -51,7 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 export const APP_VERSION = "v1.9";
-export const APP_VERSION_NOTE = "商業版面精簡 · 柔和北歐";
+export const APP_VERSION_NOTE = "商業版面精簡 · 行動 RWD";
 
 export const BREADCRUMB_LABELS: Record<string, string> = {
   "": "主頁",
