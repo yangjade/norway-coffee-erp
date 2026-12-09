@@ -35,7 +35,7 @@ class ShippingErrorBoundary extends Component<
             出貨與物流
           </h1>
           <Notice kind="error" title="出貨頁無法顯示">
-            {this.state.error}。請按「載入第11週範例」重設本機資料。
+            {this.state.error}。請至設定重設或載入示範資料後再試。
           </Notice>
         </div>
       );
@@ -63,8 +63,6 @@ function ShippingPageInner() {
     postShipmentDoc,
     updateShipmentDelivery,
     inventorySnap,
-    resetDemoData,
-    prepareWeek11Lab,
   } = app;
 
   const orders = ordersRaw ?? [];
@@ -88,8 +86,8 @@ function ShippingPageInner() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [createOrderId, setCreateOrderId] = useState("");
-  const [carrier, setCarrier] = useState("教學物流");
-  const [tracking, setTracking] = useState("DEMO-0001");
+  const [carrier, setCarrier] = useState("黑貓宅急便");
+  const [tracking, setTracking] = useState("");
   const [exceptionNote, setExceptionNote] = useState("");
 
   const filtered = useMemo(() => {
@@ -166,17 +164,6 @@ function ShippingPageInner() {
         .filter((l) => l.Shipment_ID === selected.Shipment_ID)
         .sort((a, b) => String(a.At).localeCompare(String(b.At)))
     : [];
-
-  function loadExamples() {
-    resetDemoData();
-    setFlash("已載入第11週範例：可建草稿＋Draft＋運送中＋已送達＋異常");
-    setError(null);
-    setSelectedId("SH-20261125-001");
-    setQ("");
-    setStatusF("");
-    setDeliveryF("");
-    setCustomerId("");
-  }
 
   function createDraft() {
     setFlash(null);
@@ -284,39 +271,27 @@ function ShippingPageInner() {
         />
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="eyebrow mb-2">挪威的咖啡 · 第 11 週</p>
+            <p className="eyebrow mb-2">履約</p>
             <h1 className="font-display text-[1.85rem] tracking-[0.04em] text-[var(--brand-deep)] sm:text-[2.15rem]">
-              出貨與物流
+              出貨
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
-              草稿不扣庫 · Admin 過帳現有與保留同減 · 物流
-              Pending／運送中／已送達／異常另管
+              草稿不扣庫；管理者過帳後才減現有與保留。
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className="btn-primary px-5 py-2.5"
-              data-week11="load-examples"
-              onClick={loadExamples}
-            >
-              載入第11週範例
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
               onClick={() => {
-                const r = prepareWeek11Lab();
-                setFlash(r.message ?? "SO-B 驗收起點就緒");
-                setError(null);
-                setSelectedId(null);
-                if (r.orderId) setCreateOrderId(r.orderId);
+                const el = document.getElementById("ship-create");
+                el?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
             >
-              準備 SO-B 起點
+              建立出貨草稿
             </button>
-            <Link href="/acceptance/#sh01" className="btn-ghost">
-              T01–T12
+            <Link href="/settings/" className="btn-ghost text-sm">
+              設定／示範資料
             </Link>
           </div>
         </div>
@@ -464,7 +439,7 @@ function ShippingPageInner() {
         </h2>
         {filtered.length === 0 ? (
           <Notice kind="empty" title="沒有符合條件的出貨單">
-            請「載入第11週範例」，或從下方可出貨訂單建立草稿，或調整查詢。
+            尚無出貨單。可從下方可出貨訂單建立草稿，或至設定載入示範資料。
           </Notice>
         ) : (
           <div className="table-shell">
@@ -696,7 +671,7 @@ function ShippingPageInner() {
       )}
 
       {/* Shippable orders + create draft */}
-      <section className="space-y-3">
+      <section id="ship-create" className="scroll-mt-24 space-y-3">
         <h2 className="font-display text-sm tracking-[0.08em] text-[var(--wood)]">
           來源訂單與可出貨檢查
         </h2>
@@ -705,7 +680,7 @@ function ShippingPageInner() {
         </p>
         {shipableOrders.length === 0 ? (
           <Notice kind="empty" title="沒有可出貨訂單">
-            請「載入第11週範例」或完成第 10 週確認＋保留。
+            目前沒有可出貨的已確認訂單。
           </Notice>
         ) : (
           <>
@@ -806,7 +781,7 @@ function ShippingPageInner() {
         </Link>
         {" · "}
         <Link href="/settings/" className="text-[var(--brand)] hover:underline">
-          設定／重設樣本
+          設定
         </Link>
       </p>
     </div>

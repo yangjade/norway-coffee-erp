@@ -8,61 +8,50 @@ export type NavItem = {
 export type NavGroup = {
   id: string;
   label: string;
+  /** 預設收合（「更多」） */
+  collapsed?: boolean;
   items: NavItem[];
 };
 
-/** ERP 側欄 */
+/**
+ * 側欄：主要五項展開；其餘收進「更多」
+ * 訂單、出貨、應收與收款、退貨與售後、報表
+ */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    id: "master",
-    label: "主檔",
+    id: "primary",
+    label: "營運",
     items: [
+      { href: "/orders", label: "訂單" },
+      { href: "/shipping", label: "出貨" },
+      { href: "/receivables", label: "應收與收款" },
+      { href: "/returns", label: "退貨與售後" },
+      { href: "/#reports", label: "報表" },
+    ],
+  },
+  {
+    id: "more",
+    label: "更多",
+    collapsed: true,
+    items: [
+      { href: "/", label: "主頁總覽" },
       { href: "/products", label: "產品主檔" },
       { href: "/products/pricing", label: "價格設定" },
       { href: "/customers", label: "客戶主檔" },
-    ],
-  },
-  {
-    id: "sales",
-    label: "銷售",
-    items: [
       { href: "/quotations", label: "報價單" },
-      { href: "/orders", label: "銷售訂單" },
       { href: "/orders/history", label: "歷史訂單" },
       { href: "/quote-to-order", label: "報價轉訂單" },
-    ],
-  },
-  {
-    id: "inventory",
-    label: "庫存",
-    items: [
       { href: "/inventory", label: "庫存查詢與設定" },
       { href: "/inventory/documents", label: "庫存單據" },
       { href: "/inventory/moves", label: "庫存異動紀錄" },
       { href: "/inventory/reservations", label: "訂單保留紀錄" },
-    ],
-  },
-  {
-    id: "ops",
-    label: "履約與財務",
-    items: [
-      { href: "/shipping", label: "出貨配送" },
-      { href: "/receivables", label: "應收與收款" },
-      { href: "/returns", label: "退貨與售後" },
-    ],
-  },
-  {
-    id: "system",
-    label: "系統",
-    items: [
-      { href: "/", label: "主頁總覽" },
       { href: "/settings", label: "設定", adminOnly: true },
     ],
   },
 ];
 
-export const APP_VERSION = "v1.8";
-export const APP_VERSION_NOTE = "退貨與逆物流 · 應收調整";
+export const APP_VERSION = "v1.9";
+export const APP_VERSION_NOTE = "商業版面精簡 · 柔和北歐";
 
 export const BREADCRUMB_LABELS: Record<string, string> = {
   "": "主頁",
@@ -70,24 +59,28 @@ export const BREADCRUMB_LABELS: Record<string, string> = {
   products: "產品主檔",
   pricing: "價格設定",
   quotations: "報價單",
-  orders: "銷售訂單",
+  orders: "訂單",
   history: "歷史訂單",
   "quote-to-order": "報價轉訂單",
   inventory: "庫存查詢與設定",
   documents: "庫存單據",
   moves: "異動紀錄",
   reservations: "訂單保留",
-  shipping: "出貨配送",
+  shipping: "出貨",
   receivables: "應收與收款",
   returns: "退貨與售後",
   settings: "設定",
-  acceptance: "驗收區",
+  login: "登入",
   new: "新增",
   edit: "編輯",
 };
 
 export function isNavActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/" || pathname === "";
+  if (href.includes("#")) {
+    const base = href.split("#")[0] || "/";
+    return pathname === base || pathname === `${base}/` || pathname === "/";
+  }
   const base = href.split("#")[0];
   if (base === "/orders") {
     return (
@@ -97,15 +90,13 @@ export function isNavActive(pathname: string, href: string): boolean {
   }
   if (base === "/inventory") {
     return (
-      pathname === "/inventory" ||
-      pathname === "/inventory/" ||
-      pathname.startsWith("/inventory?")
-    ) && !pathname.includes("/documents") &&
+      (pathname === "/inventory" ||
+        pathname === "/inventory/" ||
+        pathname.startsWith("/inventory?")) &&
+      !pathname.includes("/documents") &&
       !pathname.includes("/moves") &&
-      !pathname.includes("/reservations");
-  }
-  if (base === "/acceptance") {
-    return pathname === "/acceptance" || pathname.startsWith("/acceptance/");
+      !pathname.includes("/reservations")
+    );
   }
   return pathname === base || pathname.startsWith(`${base}/`);
 }

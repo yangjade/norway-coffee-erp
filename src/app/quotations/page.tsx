@@ -148,7 +148,7 @@ export default function QuotationsPage() {
 
       {quotations.length === 0 ? (
         <Notice kind="empty" title="尚無報價">
-          請建立第一張報價，或重設樣本載入教學資料。
+          請建立第一張報價，或至設定載入示範資料。
           <div className="mt-3">
             <Link href="/quotations/new/" className="btn-primary">
               新增報價

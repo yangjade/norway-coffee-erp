@@ -18,10 +18,13 @@ import type {
   ShipmentDetail,
 } from "./types";
 
+import { TAX_RATE } from "./quotation-rules";
+
 export const W12_BUSINESS_DATE = "2026-12-03";
 export const W12_DUE_DATE = "2026-12-09";
 export const W12_PAYMENT_TERMS = "出貨後請款";
-export const W12_TAX_RATE = 0.05;
+/** 與全站報價／訂單一致：5% */
+export const W12_TAX_RATE = TAX_RATE;
 
 export type FinanceActionResult = {
   ok: boolean;

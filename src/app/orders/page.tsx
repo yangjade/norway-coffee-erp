@@ -1,35 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Notice, PageHeader } from "@/components/Notice";
+import { PageToolbar } from "@/components/OverflowMenu";
 import { PaginationBar } from "@/components/PaginationBar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
 import { useApp } from "@/lib/app-context";
+import { downloadCsv, rowsToCsv } from "@/lib/csv";
 import { formatTwd } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, paginate } from "@/lib/list-utils";
 import { isLateDelivery, ORDER_STATUSES, statusLabelZh } from "@/lib/order-rules";
 import type { OrderStatus } from "@/lib/types";
 
 export default function OrdersPage() {
-  const {
-    orders,
-    customers,
-    currentUser,
-    customerName,
-    simLoadError,
-    exportDemoJson,
-    importDemoJson,
-  } = useApp();
+  const { orders, customers, customerName, simLoadError } = useApp();
   const { pushToast } = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [customerId, setCustomerId] = useState("all");
   const [status, setStatus] = useState<"all" | OrderStatus>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const customerOptions = useMemo(
     () =>
@@ -50,11 +44,12 @@ export default function OrdersPage() {
         if (!needle) return true;
         return (
           o.Order_ID.toLowerCase().includes(needle) ||
-          (o.Quote_ID || "").toLowerCase().includes(needle)
+          (o.Quote_ID || "").toLowerCase().includes(needle) ||
+          customerName(o.Customer_ID).toLowerCase().includes(needle)
         );
       })
       .sort((a, b) => b.Order_Date.localeCompare(a.Order_Date));
-  }, [orders, q, status, customerId, dateFrom, dateTo]);
+  }, [orders, q, status, customerId, dateFrom, dateTo, customerName]);
 
   const { pageRows, page: safePage, pageCount, total } = paginate(
     filtered,
@@ -71,159 +66,58 @@ export default function OrdersPage() {
     setPage(1);
   }
 
-  function onExport() {
-    const json = exportDemoJson();
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `norway-coffee-erp-demo-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    pushToast({ tone: "success", message: "已匯出 JSON（含訂單／報價／庫存）" });
-  }
-
-  function onImportFile(file: File | null) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const raw = String(reader.result ?? "");
-      const r = importDemoJson(raw);
-      pushToast({
-        tone: r.ok ? "success" : "error",
-        message: r.message,
-      });
-    };
-    reader.readAsText(file);
+  function exportCsv() {
+    const csv = rowsToCsv(
+      ["訂單編號", "客戶", "訂單日期", "狀態", "含稅總額", "來源報價"],
+      filtered.map((o) => [
+        o.Order_ID,
+        customerName(o.Customer_ID),
+        o.Order_Date,
+        statusLabelZh(o.Order_Status),
+        o.Total_Amount,
+        o.Quote_ID || "",
+      ]),
+    );
+    downloadCsv(`orders-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    pushToast({ tone: "success", message: `已匯出 CSV（${filtered.length} 筆）` });
   }
 
   return (
-    <div
-      className="space-y-5 animate-rise"
-      data-week8="orders-list"
-      data-week8-marker="week8-official-20261118"
-    >
+    <div className="space-y-5 animate-rise" data-simplify="orders-v19">
       <PageHeader
-        title="銷售訂單"
-        description="Sales Order · 草稿 → 已確認 → 已取消 · 雙交期 · 確認不扣庫"
+        title="訂單"
+        description="草稿 → 已確認 → 已取消"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-ghost text-sm" onClick={onExport}>
-              匯出 JSON
-            </button>
-            <button
-              type="button"
-              className="btn-ghost text-sm"
-              onClick={() => fileRef.current?.click()}
-            >
-              匯入 JSON
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(e) => {
-                onImportFile(e.target.files?.[0] ?? null);
-                e.target.value = "";
-              }}
-            />
-            <Link href="/quote-to-order/" className="btn-primary text-sm">
-              前往報價轉單
-            </Link>
-          </div>
+          <PageToolbar
+            primary={
+              <Link href="/quote-to-order/" className="btn-primary text-sm">
+                報價轉單
+              </Link>
+            }
+            secondary={[
+              { id: "csv", label: "匯出 CSV", onSelect: exportCsv },
+              { id: "quotes", label: "報價列表", href: "/quotations/" },
+              { id: "history", label: "歷史訂單", href: "/orders/history/" },
+            ]}
+          />
         }
       />
 
-      <div
-        className="rounded-[var(--radius)] border border-[var(--wood)]/35 bg-[var(--accent-soft)]/70 px-5 py-4 text-sm leading-relaxed text-[var(--brand-deep)]"
-        role="note"
-      >
-        <p className="font-medium">課堂提示</p>
-        <p className="mt-1.5 text-[var(--ink)]/85">
-          資料存在瀏覽器 localStorage；清快取會不見，請用「匯出／匯入
-          JSON」備份。確認訂單只保留交期與金額快照，不扣庫存（W10）、不產出貨單（W11）、不建應收（W12）。
-        </p>
-        <p className="mt-2 text-xs text-[var(--muted)]">
-          建議主流程：報價接受 → 前往報價轉單 → 調交期／改期同意 → 確認 →（之後才出貨）。身分：
-          {currentUser.User_Name}（{currentUser.Role}）
-        </p>
-      </div>
-
       {simLoadError ? (
         <Notice kind="error" title="載入失敗">
-          請至驗收區重設樣本，或匯入先前匯出的 JSON。
+          請至設定匯入備份，或重設為預設資料。
         </Notice>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p className="text-[var(--muted)]">
-              總計 <span className="font-medium text-[var(--ink)]">{total}</span> 筆
-              {filtered.length !== orders.length
-                ? `（篩選自 ${orders.length}）`
-                : ""}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Link href="/quotations/" className="btn-ghost text-xs">
-                報價列表
-              </Link>
-              <Link href="/acceptance/" className="btn-ghost text-xs">
-                S01–S13 驗收
-              </Link>
-            </div>
-          </div>
-
           <div className="filter-bar panel !items-end gap-3 px-4 py-3">
             <label className="block min-w-[10rem] flex-1 space-y-1">
-              <span className="text-[11px] text-[var(--muted)]">訂單編號或來源報價</span>
+              <span className="text-[11px] text-[var(--muted)]">搜尋</span>
               <input
                 className="field w-full"
-                placeholder="例 SO-… 或 QT-…"
+                placeholder="訂單編號、客戶、報價"
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] text-[var(--muted)]">客戶</span>
-              <select
-                className="field min-w-[9rem]"
-                value={customerId}
-                onChange={(e) => {
-                  setCustomerId(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="all">全部客戶</option>
-                {customerOptions.map((c) => (
-                  <option key={c.Customer_ID} value={c.Customer_ID}>
-                    {c.Customer_ID}｜{c.Customer_Name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] text-[var(--muted)]">訂單日期起</span>
-              <input
-                type="date"
-                className="field"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] text-[var(--muted)]">迄</span>
-              <input
-                type="date"
-                className="field"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
                   setPage(1);
                 }}
               />
@@ -238,18 +132,76 @@ export default function OrdersPage() {
                   setPage(1);
                 }}
               >
-                <option value="all">全部狀態</option>
+                <option value="all">全部</option>
                 {ORDER_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {statusLabelZh(s)}（{s}）
+                    {statusLabelZh(s)}
                   </option>
                 ))}
               </select>
             </label>
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              {filtersOpen ? "收合進階" : "進階篩選"}
+            </button>
             <button type="button" className="btn-ghost text-xs" onClick={clearFilters}>
-              清除條件
+              清除
             </button>
           </div>
+
+          {filtersOpen && (
+            <div className="filter-bar panel !items-end gap-3 px-4 py-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] text-[var(--muted)]">客戶</span>
+                <select
+                  className="field min-w-[9rem]"
+                  value={customerId}
+                  onChange={(e) => {
+                    setCustomerId(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="all">全部客戶</option>
+                  {customerOptions.map((c) => (
+                    <option key={c.Customer_ID} value={c.Customer_ID}>
+                      {c.Customer_Name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] text-[var(--muted)]">日期起</span>
+                <input
+                  type="date"
+                  className="field"
+                  value={dateFrom}
+                  onChange={(e) => {
+                    setDateFrom(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] text-[var(--muted)]">迄</span>
+                <input
+                  type="date"
+                  className="field"
+                  value={dateTo}
+                  onChange={(e) => {
+                    setDateTo(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+            </div>
+          )}
+
+          <p className="text-sm text-[var(--muted)]">
+            共 <span className="font-medium text-[var(--ink)]">{total}</span> 筆
+          </p>
 
           <div className="table-shell table-dense">
             <table>
@@ -257,9 +209,7 @@ export default function OrdersPage() {
                 <tr>
                   <th>訂單編號</th>
                   <th>客戶</th>
-                  <th>來源報價</th>
                   <th>訂單日期</th>
-                  <th>期望／承諾交貨日</th>
                   <th>狀態</th>
                   <th>含稅總額</th>
                   <th>操作</th>
@@ -268,8 +218,8 @@ export default function OrdersPage() {
               <tbody>
                 {pageRows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-[var(--muted)]">
-                      沒有符合條件的訂單。可「清除條件」或「前往報價轉單」。
+                    <td colSpan={6} className="py-8 text-center text-[var(--muted)]">
+                      沒有符合條件的訂單
                     </td>
                   </tr>
                 ) : (
@@ -284,42 +234,14 @@ export default function OrdersPage() {
                           >
                             {o.Order_ID}
                           </Link>
-                        </td>
-                        <td>
-                          {o.Customer_ID}｜{customerName(o.Customer_ID)}
-                        </td>
-                        <td>
-                          {o.Quote_ID ? (
-                            <Link
-                              href={`/quotations/${o.Quote_ID}/`}
-                              className="font-mono text-xs text-[var(--brand)] underline"
-                            >
-                              {o.Quote_ID}
-                            </Link>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td className="tabular-nums">{o.Order_Date}</td>
-                        <td className="tabular-nums">
-                          <span>{o.Requested_Date}</span>
-                          <span className="text-[var(--muted)]"> / </span>
-                          <span
-                            className={
-                              late
-                                ? "font-semibold text-[var(--danger)]"
-                                : "font-medium text-[var(--brand-deep)]"
-                            }
-                            title={late ? "承諾晚於期望" : undefined}
-                          >
-                            {o.Promised_Date}
-                          </span>
                           {late && (
-                            <span className="ml-1 text-[10px] font-medium text-[var(--danger)]">
+                            <span className="ml-1 text-[10px] text-[var(--danger)]">
                               晚交
                             </span>
                           )}
                         </td>
+                        <td>{customerName(o.Customer_ID)}</td>
+                        <td className="tabular-nums">{o.Order_Date}</td>
                         <td>
                           <StatusBadge status={o.Order_Status} />
                         </td>
@@ -331,7 +253,7 @@ export default function OrdersPage() {
                             href={`/orders/${o.Order_ID}/`}
                             className="btn-ghost px-2 py-1 text-xs"
                           >
-                            查看
+                            詳情
                           </Link>
                         </td>
                       </tr>

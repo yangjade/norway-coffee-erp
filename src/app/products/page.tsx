@@ -68,24 +68,11 @@ export default function ProductsPage() {
         title="商品"
         description="產品主檔：牌價與成本、啟停用。刪除＝停用（歷史報價保留）。員工可新增，僅可改名稱／說明。"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/"
-              className="text-sm text-[var(--brand)] underline-offset-4 hover:underline"
-            >
-              返回首頁
-            </Link>
-            <Link href="/products/new/" className="btn-primary">
-              新增商品
-            </Link>
-          </div>
+          <Link href="/products/new/" className="btn-primary">
+            新增商品
+          </Link>
         }
       />
-
-      <Notice kind="info">
-        主檔牌價為參考價；報價明細單價為交易快照，調價不會回寫舊報價。
-        {!isAdmin && " 員工不可修改牌價、成本與啟停。"}
-      </Notice>
 
       {flash && (
         <div className="animate-success-flash">
@@ -184,7 +171,7 @@ export default function ProductsPage() {
 
       {products.length === 0 ? (
         <Notice kind="empty" title="尚無商品">
-          請先新增商品，或按「重設樣本」還原教學資料。
+          請先新增商品，或至設定重設預設資料。
           <div className="mt-3">
             <Link href="/products/new/" className="btn-primary">
               新增商品
