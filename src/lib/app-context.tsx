@@ -781,7 +781,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const stored = readStorage();
       const seedData = cloneSeed();
-      const src = stored ?? seedData;
+      // 首次／空白且非第1週實驗室 → 自動載入完整示範（教師項：勿每次重開都重置）
+      const blankBusiness =
+        !!stored &&
+        stored.labMode !== "w01" &&
+        Array.isArray(stored.customers) &&
+        stored.customers.length === 0 &&
+        Array.isArray(stored.products) &&
+        stored.products.length === 0 &&
+        Array.isArray(stored.orders) &&
+        stored.orders.length === 0 &&
+        Array.isArray(stored.quotations) &&
+        stored.quotations.length === 0;
+      const src = !stored || blankBusiness ? seedData : stored;
       // 一律以陣列容錯套用，避免缺欄 .map 拋錯導致永遠卡在「載入中」白屏
       const usersSafe = Array.isArray(src.users) ? src.users : seedData.users;
       const ordersSafe = Array.isArray(src.orders)

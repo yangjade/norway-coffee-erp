@@ -254,7 +254,10 @@ export function buildVolumeDocuments(input: {
   stockMoves: StockMove[];
 } {
   const activeCustomers = input.customers.filter((c) => c.Is_Active);
-  const activeProducts = input.products.filter((p) => p.Is_Active);
+  // P001 留給課間練習3／第1週驗收（庫存100），示範量產單據勿占用
+  const activeProducts = input.products.filter(
+    (p) => p.Is_Active && p.Product_ID !== "P001",
+  );
   const orders = [...input.baseOrders];
   const orderDetails = [...input.baseOrderDetails];
   const quotations = [...input.baseQuotes];

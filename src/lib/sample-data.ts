@@ -26,15 +26,15 @@ export const BASE_DATE = "2026-10-13";
 export const customers: Customer[] = [
   {
     Customer_ID: "C001",
-    Customer_Name: "北歐生活館",
-    Customer_Type: "零售",
-    Phone: "02-2555-0101",
-    Email: "shop@nordic-living.tw",
-    Payment_Terms: "現結",
-    Credit_Limit: 0,
+    Customer_Name: "嘉藥企業",
+    Customer_Type: "企業",
+    Phone: "06-2000-0101",
+    Email: "buyer@cnyu-demo.tw",
+    Payment_Terms: "月結30天",
+    Credit_Limit: 50000,
     Is_Active: true,
-    Notes: "門市零售；偏好淺焙豆",
-    Contact: "林經理",
+    Notes: "課間練習3／第1週驗收示範客戶；示範單請勿占用本戶練習庫存",
+    Contact: "王小明",
     Created_At: "2026-09-01T02:00:00.000Z",
     Updated_At: "2026-09-01T02:00:00.000Z",
   },
@@ -205,21 +205,21 @@ export const demoCustomers: Customer[] = customers
   .map((c) => ({ ...c, Is_Active: true }));
 
 /**
- * 商品主檔：保留 P001–P003 名稱／牌價以護 SO 回歸；
- * 擴充 P004–P010 咖啡濾掛／飲品／甜點／禮盒（非茶業名）。
- * List_Price＝主檔牌價；Cost≈牌價 45–55% 教學占位。
+ * 商品主檔：P001＝課間練習3／第1週驗收保留品（單價500、庫存100、單位件）；
+ * 示範訂單／出貨／異動勿使用 P001，避免學生練習時庫存已被扣。
+ * 擴充 P002–P011 咖啡濾掛／飲品／甜點／禮盒。
  */
 export const products: Product[] = [
   {
     Product_ID: "P001",
-    Product_Name: "挪威淺焙精品豆",
+    Product_Name: "商品A",
     Category: "咖啡豆",
-    Unit: "包",
-    List_Price: 1800,
-    Cost: 900,
-    On_Hand: 79,
+    Unit: "件",
+    List_Price: 500,
+    Cost: 250,
+    On_Hand: 100,
     Is_Active: true,
-    Description: "北歐淺焙風味豆，SO 基準品",
+    Description: "課間練習3保留品：學生下單20→出貨後庫存80；示範單據勿占用",
   },
   {
     Product_ID: "P002",
@@ -460,12 +460,12 @@ export const initialQuotations: Quotation[] = [
 ];
 
 export const initialQuotationDetails: QuotationDetail[] = [
-  // Q001: 10×P001@800 + 2×P008@1200 = 8000+2400=10400；折扣400；稅基10000；稅500；總10500
+  // Q001: 10×P008@800 + 2×P008@1200 — 不用 P001（留給課間練習）
   {
     Quote_ID: "Q001",
     Line_No: 1,
-    Product_ID: "P001",
-    Product_Name_Snapshot: "挪威淺焙精品豆",
+    Product_ID: "P008",
+    Product_Name_Snapshot: "挪威禮盒 雙豆組",
     Qty: 10,
     Unit_Price: 800,
     Line_Amount: 8000,
@@ -507,12 +507,12 @@ export const initialQuotationDetails: QuotationDetail[] = [
     Unit_Price: 120,
     Line_Amount: 240,
   },
-  // Q003: P001×2@1800 + P003×1@800 = 3600+800=4400；折扣200；稅基4200；稅210；總4410
+  // Q003: P008×2@1800 + P003×1@800 — 不用 P001
   {
     Quote_ID: "Q003",
     Line_No: 1,
-    Product_ID: "P001",
-    Product_Name_Snapshot: "挪威淺焙精品豆",
+    Product_ID: "P008",
+    Product_Name_Snapshot: "挪威禮盒 雙豆組",
     Qty: 2,
     Unit_Price: 1800,
     Line_Amount: 3600,
@@ -535,12 +535,12 @@ export const initialQuotationDetails: QuotationDetail[] = [
     Unit_Price: 380,
     Line_Amount: 1140,
   },
-  // Q005 Accepted 備用：P001×2@1800 = 3600；稅 180；總 3780
+  // Q005 Accepted 備用：P008×2@1800 — 不用 P001
   {
     Quote_ID: "Q005",
     Line_No: 1,
-    Product_ID: "P001",
-    Product_Name_Snapshot: "挪威淺焙精品豆",
+    Product_ID: "P008",
+    Product_Name_Snapshot: "挪威禮盒 雙豆組",
     Qty: 2,
     Unit_Price: 1800,
     Line_Amount: 3600,
@@ -699,9 +699,9 @@ export const orderDetails: SalesOrderDetail[] = [
   {
     Detail_ID: "D001",
     Order_ID: "SO001",
-    Product_ID: "P001",
-    Product_Name_Snapshot: "挪威淺焙精品豆",
-    Unit_Snapshot: "包",
+    Product_ID: "P008",
+    Product_Name_Snapshot: "挪威禮盒 雙豆組",
+    Unit_Snapshot: "盒",
     Qty: 2,
     Unit_Price: 1800,
     Discount_Rate: 0,
@@ -721,9 +721,9 @@ export const orderDetails: SalesOrderDetail[] = [
   {
     Detail_ID: "D003",
     Order_ID: "SO002",
-    Product_ID: "P001",
-    Product_Name_Snapshot: "挪威淺焙精品豆",
-    Unit_Snapshot: "包",
+    Product_ID: "P008",
+    Product_Name_Snapshot: "挪威禮盒 雙豆組",
+    Unit_Snapshot: "盒",
     Qty: 1,
     Unit_Price: 1800,
     Discount_Rate: 0,
@@ -732,9 +732,9 @@ export const orderDetails: SalesOrderDetail[] = [
   {
     Detail_ID: "D004",
     Order_ID: "SO003",
-    Product_ID: "P001",
-    Product_Name_Snapshot: "挪威淺焙精品豆",
-    Unit_Snapshot: "包",
+    Product_ID: "P008",
+    Product_Name_Snapshot: "挪威禮盒 雙豆組",
+    Unit_Snapshot: "盒",
     Qty: 1,
     Unit_Price: 1800,
     Discount_Rate: 0,
@@ -784,12 +784,12 @@ export const initialUsers: AppUser[] = [
 export const initialStockMoves: StockMove[] = [
   {
     Move_ID: "M001",
-    Product_ID: "P001",
+    Product_ID: "P008",
     Qty: -1,
     Reason: "出貨扣庫",
     Ref_Order_ID: "SO003",
     Move_Date: "2026-10-13",
-    Note: "訂單 SO003 出貨",
+    Note: "訂單 SO003 出貨（示範不用 P001）",
   },
   {
     Move_ID: "M002",
