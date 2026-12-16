@@ -12,14 +12,30 @@ const seed = JSON.parse(
   fs.readFileSync(path.join(root, "standalone", "seed.json"), "utf8"),
 );
 
-// Ensure lecture invariants
+// Normalize live seed field names → standalone SPA (Reservation_ID / Order_Line)
+seed.stockReservations = (seed.stockReservations || []).map((r) => ({
+  ...r,
+  Reservation_ID: r.Reservation_ID || r.Reserve_ID,
+  Order_Line: r.Order_Line || r.Detail_ID,
+}));
+seed.stockMoves = (seed.stockMoves || []).map((m) => ({
+  ...m,
+  Move_Type: m.Move_Type || m.Reason,
+  Status: m.Status || "Posted",
+}));
+
+// Ensure lecture invariants (slides 5–10)
 const c001 = seed.customers.find((c) => c.Customer_ID === "C001");
 const p001 = seed.products.find((p) => p.Product_ID === "P001");
+const so001 = seed.orders.find((o) => o.Order_ID === "SO-001");
 if (!c001 || c001.Customer_Name !== "嘉藥企業") throw new Error("C001 seed bad");
-if (!p001 || p001.On_Hand !== 100 || p001.List_Price !== 500)
-  throw new Error("P001 seed bad");
-if (seed.orderDetails.some((d) => d.Product_ID === "P001"))
-  throw new Error("P001 still in orders");
+if (!p001 || p001.On_Hand !== 80 || p001.List_Price !== 500)
+  throw new Error("P001 seed bad (expect On_Hand 80 after ship)");
+if (!so001 || so001.Subtotal !== 10000 || so001.Order_Status !== "Confirmed")
+  throw new Error("SO-001 seed bad");
+const p001Lines = seed.orderDetails.filter((d) => d.Product_ID === "P001");
+if (p001Lines.length !== 1 || p001Lines[0].Order_ID !== "SO-001")
+  throw new Error("P001 must only appear on SO-001");
 
 const seedLiteral = JSON.stringify(seed);
 
@@ -86,6 +102,30 @@ let state=load();`,
     orderAudits:[],
   };
 }
+function ensureW01Lecture(s){
+  // 舊 storage migration：upsert 投影片 5–10（SO-001／P001=80）
+  if(!s || s.labMode==="w01") return s;
+  const demo=cloneDemo();
+  const pick=(arr,key,id)=>demo[arr].find(x=>x[key]===id);
+  s.customers=s.customers.filter(c=>c.Customer_ID!=="C001");
+  s.customers.push(pick("customers","Customer_ID","C001"));
+  s.products=s.products.map(p=>p.Product_ID==="P001"?pick("products","Product_ID","P001"):p);
+  if(!s.products.some(p=>p.Product_ID==="P001")) s.products.push(pick("products","Product_ID","P001"));
+  // strip other P001 usage then add W01 chain from demo
+  s.orderDetails=(s.orderDetails||[]).filter(d=>d.Product_ID!=="P001" && d.Order_ID!=="SO-001");
+  s.orders=(s.orders||[]).filter(o=>o.Order_ID!=="SO-001");
+  s.stockMoves=(s.stockMoves||[]).filter(m=>m.Product_ID!=="P001");
+  s.stockReservations=(s.stockReservations||[]).filter(r=>r.Product_ID!=="P001" && r.Order_ID!=="SO-001");
+  s.shipments=(s.shipments||[]).filter(x=>x.Order_ID!=="SO-001" && x.Shipment_ID!=="SH-W01-001");
+  s.shipmentDetails=(s.shipmentDetails||[]).filter(d=>d.Product_ID!=="P001" && d.Shipment_ID!=="SH-W01-001");
+  s.orders.push(pick("orders","Order_ID","SO-001"));
+  s.orderDetails.push(...demo.orderDetails.filter(d=>d.Order_ID==="SO-001"));
+  s.stockMoves.push(...demo.stockMoves.filter(m=>m.Product_ID==="P001"));
+  s.stockReservations.push(...demo.stockReservations.filter(r=>r.Order_ID==="SO-001"));
+  s.shipments.push(...demo.shipments.filter(x=>x.Order_ID==="SO-001"));
+  s.shipmentDetails.push(...demo.shipmentDetails.filter(d=>d.Shipment_ID==="SH-W01-001"));
+  return s;
+}
 function load(){
   try{
     const raw=localStorage.getItem(STORAGE_KEY);
@@ -106,7 +146,7 @@ function load(){
     if(p.labMode==="w01") e.labMode="w01";
     if(typeof p.currentUserId==="string") e.currentUserId=p.currentUserId;
     if(Array.isArray(p.users)&&p.users.length) e.users=p.users;
-    return e;
+    return ensureW01Lecture(e);
   }catch{ return cloneDemo(); }
 }
 function save(){

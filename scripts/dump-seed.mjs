@@ -29,6 +29,7 @@ import {
   initialUsers,
 } from "../src/lib/sample-data.ts";
 import { applyWeek11ShippingDemo } from "../src/lib/week11-shipping-seed.ts";
+import { applyWeek01LectureDemo } from "../src/lib/week01-lecture-seed.ts";
 import { emptyReturnBook } from "../src/lib/return-rules.ts";
 
 function ensureOrderShape(o) {
@@ -66,16 +67,18 @@ const base = {
   version: 9,
 };
 
-const seeded = applyWeek11ShippingDemo(base);
+const seeded = applyWeek01LectureDemo(applyWeek11ShippingDemo(base));
 const p001 = seeded.products.find((p) => p.Product_ID === "P001");
 const c001 = seeded.customers.find((c) => c.Customer_ID === "C001");
+const so = seeded.orders.find((o) => o.Order_ID === "SO-001");
 const p001Orders = seeded.orderDetails.filter((d) => d.Product_ID === "P001");
 const p001Moves = seeded.stockMoves.filter((m) => m.Product_ID === "P001");
 console.log(JSON.stringify({
   c001: { name: c001?.Customer_Name, contact: c001?.Contact, terms: c001?.Payment_Terms },
   p001: { name: p001?.Product_Name, price: p001?.List_Price, stock: p001?.On_Hand, unit: p001?.Unit },
+  so001: so && { status: so.Order_Status, subtotal: so.Subtotal, tax: so.Tax_Amount, total: so.Total_Amount, deducted: so.Stock_Deducted },
   p001OrderLines: p001Orders.length,
-  p001Moves: p001Moves.length,
+  p001Moves: p001Moves.map((m) => ({ id: m.Move_ID, qty: m.Qty, reason: m.Reason || m.Move_Type })),
   customers: seeded.customers.length,
   products: seeded.products.length,
   orders: seeded.orders.length,

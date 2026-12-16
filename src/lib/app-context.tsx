@@ -97,6 +97,7 @@ import {
   type UpdateShipmentDraftInput,
 } from "./shipment-rules";
 import { applyWeek11ShippingDemo } from "./week11-shipping-seed";
+import { applyWeek01LectureDemo } from "./week01-lecture-seed";
 import {
   applyReturnCommand,
   arFinanceCard,
@@ -416,8 +417,8 @@ function cloneSeed(): Omit<PersistedState, "version"> {
     orderAudits: [],
     currentUserId: "U001",
   };
-  // 第 11 週：可建草稿＋可過帳草稿＋物流四態範例（重設樣本後仍在）
-  return applyWeek11ShippingDemo(base);
+  // 第 11 週示範 → 再套第1週投影片 5–10 完整交易（SO-001／P001=80）
+  return applyWeek01LectureDemo(applyWeek11ShippingDemo(base));
 }
 
 function isCustomerShape(c: unknown): c is Customer {
@@ -660,7 +661,9 @@ function readStorage(): PersistedState | null {
       };
       const labMode = full.labMode === "w01" ? "w01" : null;
       const migrated =
-        labMode === "w01" ? baseSlice : applyWeek11ShippingDemo(baseSlice);
+        labMode === "w01"
+          ? baseSlice
+          : applyWeek01LectureDemo(applyWeek11ShippingDemo(baseSlice));
       return { version: STORAGE_VERSION, labMode, ...migrated };
     }
     return null;
@@ -793,7 +796,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         stored.orders.length === 0 &&
         Array.isArray(stored.quotations) &&
         stored.quotations.length === 0;
-      const src = !stored || blankBusiness ? seedData : stored;
+      let src = !stored || blankBusiness ? seedData : stored;
+      // 舊瀏覽器／舊種子：非第1週實驗室時 upsert 投影片 5–10 結果（C001／P001／SO-001）
+      if ((src as PersistedState).labMode !== "w01") {
+        src = applyWeek01LectureDemo(src as PersistedState);
+      }
       // 一律以陣列容錯套用，避免缺欄 .map 拋錯導致永遠卡在「載入中」白屏
       const usersSafe = Array.isArray(src.users) ? src.users : seedData.users;
       const ordersSafe = Array.isArray(src.orders)
