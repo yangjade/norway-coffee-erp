@@ -10,6 +10,7 @@ import type { QuoteStatus } from "@/lib/types";
 import { Notice, PageHeader } from "@/components/Notice";
 import { PrimaryActionBar } from "@/components/PrimaryActionBar";
 import { useToast } from "@/components/ToastProvider";
+import { orderHref } from "@/lib/paths";
 
 export default function QuotationDetailPage() {
   const params = useParams();
@@ -70,7 +71,7 @@ export default function QuotationDetailPage() {
     setFlash(msg);
     pushToast({ tone: r.ok ? "success" : "error", message: msg });
     if (r.ok && r.order) {
-      router.push(`/orders/${r.order.Order_ID}/`);
+      router.push(orderHref(r.order.Order_ID));
     }
   }
 
@@ -135,7 +136,7 @@ export default function QuotationDetailPage() {
             同一報價不會再產生第二張單；點下方開啟原訂單。
           </p>
           <Link
-            href={`/orders/${linkedOrder.Order_ID}/`}
+            href={orderHref(linkedOrder.Order_ID)}
             className="btn-primary mt-3 inline-flex px-5 py-2 text-sm font-semibold"
           >
             開啟訂單 {linkedOrder.Order_ID}
@@ -256,7 +257,7 @@ export default function QuotationDetailPage() {
               <li>
                 訂單{" "}
                 <Link
-                  href={`/orders/${linkedOrder.Order_ID}/`}
+                  href={orderHref(linkedOrder.Order_ID)}
                   className="text-[var(--brand)] underline-offset-2 hover:underline"
                 >
                   {linkedOrder.Order_ID}
@@ -314,7 +315,7 @@ export default function QuotationDetailPage() {
           )}
           {linkedOrder && (
             <Link
-              href={`/orders/${linkedOrder.Order_ID}/`}
+              href={orderHref(linkedOrder.Order_ID)}
               className="btn-primary"
             >
               開啟 {linkedOrder.Order_ID}

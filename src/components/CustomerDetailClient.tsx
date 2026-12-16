@@ -18,6 +18,7 @@ import { Notice, PageHeader } from "@/components/Notice";
 import { PrimaryActionBar } from "@/components/PrimaryActionBar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
+import { orderHref } from "@/lib/paths";
 
 export function CustomerDetailClient() {
   const params = useParams();
@@ -255,7 +256,7 @@ export function CustomerDetailClient() {
                   <tr key={o.Order_ID}>
                     <td>
                       <Link
-                        href={`/orders/${o.Order_ID}/`}
+                        href={orderHref(o.Order_ID)}
                         className="font-mono text-xs text-[var(--brand)] underline-offset-2 hover:underline"
                       >
                         {o.Order_ID}

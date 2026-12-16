@@ -38,6 +38,7 @@ export default function SettingsPage() {
     setUserActive,
     currentUser,
     resetDemoData,
+    startWeek1Lab,
     loadWeek12Examples,
     loadWeek13Examples,
     prepareWeek11Lab,
@@ -51,6 +52,7 @@ export default function SettingsPage() {
     next: boolean;
   } | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [week1Open, setWeek1Open] = useState(false);
 
   if (!canAccessSettings) {
     return (
@@ -161,6 +163,14 @@ export default function SettingsPage() {
           業務頁面不再放置載入範例或清除按鈕。需要示範情境時在此載入。
         </p>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn-primary text-sm"
+            data-w01="start-lab"
+            onClick={() => setWeek1Open(true)}
+          >
+            第1週實驗室（清空）
+          </button>
           <button
             type="button"
             className="btn-ghost text-sm"
@@ -297,6 +307,23 @@ export default function SettingsPage() {
           resetDemoData();
           setResetOpen(false);
           pushToast({ tone: "success", message: "已重設為預設資料" });
+        }}
+      />
+
+      <ConfirmDialog
+        open={week1Open}
+        title="清空為第1週實驗室？"
+        message="會清除客戶、商品、報價、訂單、出貨、庫存與財務示範，僅保留登入帳號。適合本機交易驗收（C001／P001）。此操作無法復原。"
+        confirmLabel="確認清空"
+        danger
+        onCancel={() => setWeek1Open(false)}
+        onConfirm={() => {
+          const r = startWeek1Lab();
+          setWeek1Open(false);
+          pushToast({
+            tone: r.ok ? "success" : "error",
+            message: r.message ?? "已清空為第1週實驗室",
+          });
         }}
       />
     </div>

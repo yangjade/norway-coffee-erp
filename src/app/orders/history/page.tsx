@@ -6,6 +6,7 @@ import { Notice, PageHeader } from "@/components/Notice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useApp } from "@/lib/app-context";
 import { formatTwd } from "@/lib/format";
+import { orderHref } from "@/lib/paths";
 
 /** 歷史訂單 (W06)：偏早期／已結束單，與 W08 銷售訂單列表分開 */
 export default function OrderHistoryPage() {
@@ -92,7 +93,7 @@ export default function OrderHistoryPage() {
                   <td className="tabular-nums">NT$ {formatTwd(o.Total_Amount)}</td>
                   <td>
                     <Link
-                      href={`/orders/${o.Order_ID}/`}
+                      href={orderHref(o.Order_ID)}
                       className="btn-ghost text-xs"
                     >
                       查看

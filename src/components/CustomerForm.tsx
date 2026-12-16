@@ -35,6 +35,7 @@ export function CustomerForm({
   } = useApp();
   const isAdmin = currentUser.Role === "Admin";
 
+  const [customId, setCustomId] = useState("");
   const [name, setName] = useState(initial?.Customer_Name ?? "");
   const [type, setType] = useState<CustomerType>(
     initial?.Customer_Type ?? "零售",
@@ -58,6 +59,12 @@ export function CustomerForm({
     () => (mode === "edit" ? initial!.Customer_ID : peekNextCustomerId()),
     [mode, initial, peekNextCustomerId],
   );
+  const displayId =
+    mode === "edit"
+      ? initial!.Customer_ID
+      : customId.trim()
+        ? customId.trim().toUpperCase()
+        : previewId;
 
   function onTermsChange(next: PaymentTerms) {
     setTerms(next);
@@ -71,6 +78,7 @@ export function CustomerForm({
 
     if (mode === "create") {
       const result = createCustomer({
+        ...(customId.trim() ? { Customer_ID: customId.trim() } : {}),
         Customer_Name: name,
         Customer_Type: type,
         Phone: phone,
@@ -148,15 +156,32 @@ export function CustomerForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label="Customer_ID"
-          hint="系統產生，建立後不可修改"
+          hint={
+            mode === "create"
+              ? "可指定（如 C001）；空白則自動流水號。建立後不可修改"
+              : "建立後不可修改"
+          }
           error={errors.Customer_ID}
         >
-          <input
-            className="field w-full bg-[var(--linen)]/60"
-            value={previewId}
-            readOnly
-            aria-readonly
-          />
+          {mode === "create" ? (
+            <input
+              className="field w-full font-mono"
+              name="Customer_ID"
+              data-field="Customer_ID"
+              id="Customer_ID"
+              value={customId}
+              onChange={(e) => setCustomId(e.target.value)}
+              placeholder={`自動 ${previewId}，或輸入 C001`}
+              aria-invalid={Boolean(errors.Customer_ID)}
+            />
+          ) : (
+            <input
+              className="field w-full bg-[var(--linen)]/60 font-mono"
+              value={displayId}
+              readOnly
+              aria-readonly
+            />
+          )}
         </Field>
 
         <Field

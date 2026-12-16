@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Notice, PageHeader } from "@/components/Notice";
 import { useApp } from "@/lib/app-context";
+import { orderHref } from "@/lib/paths";
 
 export default function InventoryReservationsPage() {
   const { stockReservations, hydrated, productName } = useApp();
@@ -90,7 +91,7 @@ export default function InventoryReservationsPage() {
                   <td className="font-mono text-xs">{r.Reserve_ID}</td>
                   <td>
                     <Link
-                      href={`/orders/${r.Order_ID}/`}
+                      href={orderHref(r.Order_ID)}
                       className="font-mono text-xs text-[var(--brand)] underline"
                     >
                       {r.Order_ID}

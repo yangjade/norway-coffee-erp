@@ -10,6 +10,7 @@ import { useApp } from "@/lib/app-context";
 import { formatTwd } from "@/lib/format";
 import { todayLocalDate } from "@/lib/quotation-rules";
 import { roleLabel, roleWorkspaceTitle } from "@/lib/roles";
+import { orderHref } from "@/lib/paths";
 
 export default function HomePage() {
   useEffect(() => {
@@ -167,7 +168,7 @@ export default function HomePage() {
                 >
                   <div className="min-w-0">
                     <Link
-                      href={`/orders/${o.Order_ID}/`}
+                      href={orderHref(o.Order_ID)}
                       className="font-medium text-[var(--brand)] underline-offset-4 hover:underline"
                     >
                       {o.Order_ID}

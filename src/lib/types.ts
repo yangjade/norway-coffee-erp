@@ -182,7 +182,10 @@ export type CustomerAdminWritable = {
 };
 
 export type CustomerCreateInput = CustomerStaffWritable &
-  Partial<CustomerAdminWritable>;
+  Partial<CustomerAdminWritable> & {
+    /** 選填；空白則自動流水號。第1週驗收可指定 C001 */
+    Customer_ID?: string;
+  };
 
 export type CustomerUpdateInput = Partial<
   CustomerStaffWritable & CustomerAdminWritable
@@ -201,7 +204,12 @@ export type ProductAdminWritable = {
 };
 
 export type ProductCreateInput = ProductStaffWritable &
-  Partial<ProductAdminWritable>;
+  Partial<ProductAdminWritable> & {
+    /** 選填；空白則自動流水號。第1週驗收可指定 P001 */
+    Product_ID?: string;
+    /** 選填期初現有量（建立時過帳「期初」異動） */
+    Opening_Stock?: number | string;
+  };
 
 export type ProductUpdateInput = Partial<
   ProductStaffWritable & ProductAdminWritable

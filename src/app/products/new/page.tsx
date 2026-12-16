@@ -9,7 +9,7 @@ export default function NewProductPage() {
     <div className="space-y-5 animate-rise">
       <PageHeader
         title="新增商品"
-        description="Admin 可定 List_Price／Cost；Staff 可新增，預設牌價 0 待管理者定價。"
+        description="可指定 Product_ID（如 P001）與期初庫存；Admin 可定 List_Price／Cost；Staff 新增後牌價預設 0。"
         actions={
           <Link
             href="/products/"

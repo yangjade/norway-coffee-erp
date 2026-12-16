@@ -18,9 +18,14 @@ import {
   statusLabelZh,
 } from "@/lib/order-rules";
 
-export default function OrderDetailClient() {
+export default function OrderDetailClient({
+  orderId: orderIdProp,
+}: {
+  /** 由 /orders/view/?id= 傳入；未傳則讀動態路由 params */
+  orderId?: string;
+} = {}) {
   const params = useParams();
-  const orderId = String(params.orderId ?? "");
+  const orderId = String(orderIdProp || params.orderId || "");
   const {
     orders,
     orderDetails,

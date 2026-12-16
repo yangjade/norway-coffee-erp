@@ -49,6 +49,23 @@ export function nextProductId(products: Product[]): string {
   return `P${String(max + 1).padStart(3, "0")}`;
 }
 
+/** 正規化／檢核商品編號（允許 P001 或自訂 P + 數字） */
+export function normalizeProductId(raw: unknown): {
+  ok: boolean;
+  value?: string;
+  error?: string;
+} {
+  const s = typeof raw === "string" ? raw.trim().toUpperCase() : "";
+  if (!s) return { ok: false, error: "商品編號不可為空。" };
+  if (!/^P\d{3,}$/.test(s)) {
+    return {
+      ok: false,
+      error: "商品編號須為 P + 至少三碼數字（例如 P001）。",
+    };
+  }
+  return { ok: true, value: s };
+}
+
 export function nowIso(): string {
   return new Date().toISOString();
 }

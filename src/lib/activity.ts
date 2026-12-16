@@ -5,6 +5,7 @@ import type {
   SalesOrder,
   StockMove,
 } from "./types";
+import { orderHref } from "./paths";
 
 export type ActivityKind =
   | "order"
@@ -63,7 +64,7 @@ export function buildActivityFeed(input: {
           ? `出貨完成 ${o.Order_ID}`
           : `訂單 ${o.Order_ID} · ${o.Order_Status}`,
       detail: `${input.customerName(o.Customer_ID)} · NT$ ${o.Total_Amount.toLocaleString("zh-TW")}`,
-      href: `/orders/${o.Order_ID}/`,
+      href: orderHref(o.Order_ID),
     });
   }
 

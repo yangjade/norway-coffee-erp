@@ -22,6 +22,7 @@ export function ProductForm({
     useApp();
   const isAdmin = currentUser.Role === "Admin";
 
+  const [customId, setCustomId] = useState("");
   const [name, setName] = useState(initial?.Product_Name ?? "");
   const [category, setCategory] = useState(
     initial?.Category ?? PRODUCT_CATEGORIES[0],
@@ -31,6 +32,7 @@ export function ProductForm({
     String(initial?.List_Price ?? 0),
   );
   const [cost, setCost] = useState(String(initial?.Cost ?? 0));
+  const [openingStock, setOpeningStock] = useState("0");
   const [isActive, setIsActive] = useState(initial?.Is_Active ?? true);
   const [description, setDescription] = useState(initial?.Description ?? "");
   const [errors, setErrors] = useState<ProductFieldErrors>({});
@@ -41,10 +43,12 @@ export function ProductForm({
     setMsg(null);
     if (mode === "create") {
       const result = createProduct({
+        ...(customId.trim() ? { Product_ID: customId.trim() } : {}),
         Product_Name: name,
         Category: category,
         Unit: unit,
         Description: description,
+        Opening_Stock: openingStock,
         ...(isAdmin
           ? {
               List_Price: listPrice,
@@ -85,13 +89,22 @@ export function ProductForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4 animate-rise">
       {mode === "create" && (
-        <p className="text-xs text-[var(--muted)]">
-          下一編號預覽：
-          <span className="ml-1 font-mono text-[var(--brand)]">
-            {peekNextProductId()}
-          </span>
-          {!isAdmin && " · Staff 新增後 List_Price／Cost 預設 0，請管理員定價"}
-        </p>
+        <Field label="Product_ID" error={errors.Product_ID}>
+          <input
+            className="field w-full font-mono"
+            name="Product_ID"
+            data-field="Product_ID"
+            id="Product_ID"
+            value={customId}
+            onChange={(e) => setCustomId(e.target.value)}
+            placeholder={`自動 ${peekNextProductId()}，或輸入 P001`}
+            aria-invalid={Boolean(errors.Product_ID)}
+          />
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            可指定編號（如 P001）；空白則自動流水號。建立後不可修改
+            {!isAdmin && " · Staff 新增後 List_Price／Cost 預設 0，請管理員定價"}
+          </p>
+        </Field>
       )}
 
       <Field label="商品名稱" required error={errors.Product_Name}>
@@ -139,6 +152,24 @@ export function ProductForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </Field>
+
+      {mode === "create" && (
+        <Field label="期初庫存（On_Hand）" error={errors.form}>
+          <input
+            className="field w-full tabular-nums"
+            name="Opening_Stock"
+            data-field="Opening_Stock"
+            type="number"
+            min={0}
+            step={1}
+            value={openingStock}
+            onChange={(e) => setOpeningStock(e.target.value)}
+          />
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            大於 0 時會立刻過帳「期初」異動；0 表示稍後再入庫
+          </p>
+        </Field>
+      )}
 
       {isAdmin ? (
         <div className="grid gap-4 sm:grid-cols-3">

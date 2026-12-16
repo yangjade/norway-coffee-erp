@@ -63,6 +63,7 @@ import {
   buildNewCustomer,
   findDuplicateNameHint,
   nextCustomerId,
+  normalizeCustomerId,
   type ActionResult,
 } from "./customer-rules";
 import {
@@ -70,6 +71,8 @@ import {
   buildNewProduct,
   migrateProductShape,
   nextProductId,
+  normalizeProductId,
+  parseNonNegInt,
   type ProductActionResult,
 } from "./product-rules";
 import {
@@ -129,7 +132,6 @@ import {
   tryMutatePostedFinance,
   voidInvoiceDraft,
   voidReceiptDraft,
-  W12_BUSINESS_DATE,
   W12_DUE_DATE,
   type FinanceActionResult,
 } from "./finance-rules";
@@ -192,6 +194,8 @@ interface PersistedState {
   returnBook: ReturnBook;
   orderAudits: OrderAuditEntry[];
   currentUserId: string;
+  /** 第1週實驗室：hydrate 時不強塞 W11 出貨示範 */
+  labMode?: "w01" | null;
 }
 
 interface AppContextValue {
@@ -319,6 +323,8 @@ interface AppContextValue {
   ) => QuoteActionResult;
   tryForceAcceptQuote: (quoteId: string) => QuoteActionResult;
   resetDemoData: () => void;
+  /** 第1週本機交易實驗室：清空業務資料，僅保留登入帳號 */
+  startWeek1Lab: () => { ok: boolean; message?: string };
   loadBaselineData: () => void;
   loadDemoData: () => void;
   /** 匯出本機示範 JSON（含訂單／報價／庫存等） */
@@ -573,14 +579,14 @@ function readStorage(): PersistedState | null {
     if (parsed?.version === 9 || parsed?.version === 8 || parsed?.version === 7) {
       const full = parsed as Partial<PersistedState> & { version?: number };
       const seed = cloneSeed();
+      // 允許空陣列（第1週實驗室）；僅在欄位缺失時回落種子
       const products = Array.isArray(full.products)
         ? normalizeProducts(full.products as unknown[])
         : seed.products;
-      if (!products.length) return null;
       const users = Array.isArray(full.users) && full.users.length
         ? (full.users as AppUser[])
         : seed.users;
-      const migrated = applyWeek11ShippingDemo({
+      const baseSlice = {
         users,
         orders: Array.isArray(full.orders)
           ? (full.orders as SalesOrder[]).map((o) => ensureOrderShape(o))
@@ -590,10 +596,9 @@ function readStorage(): PersistedState | null {
               ensureDetailShape(d),
             )
           : seed.orderDetails,
-        customers:
-          Array.isArray(full.customers) && full.customers.length
-            ? (full.customers as Customer[])
-            : seed.customers,
+        customers: Array.isArray(full.customers)
+          ? (full.customers as Customer[])
+          : seed.customers,
         products,
         quotations: Array.isArray(full.quotations)
           ? (full.quotations as Quotation[])
@@ -652,8 +657,11 @@ function readStorage(): PersistedState | null {
           typeof full.currentUserId === "string"
             ? full.currentUserId
             : "U001",
-      });
-      return { version: STORAGE_VERSION, ...migrated };
+      };
+      const labMode = full.labMode === "w01" ? "w01" : null;
+      const migrated =
+        labMode === "w01" ? baseSlice : applyWeek11ShippingDemo(baseSlice);
+      return { version: STORAGE_VERSION, labMode, ...migrated };
     }
     return null;
   } catch {
@@ -707,6 +715,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [financeAudits, setFinanceAudits] = useState<FinanceAudit[]>(
     seed.financeAudits ?? [],
   );
+  const [labMode, setLabMode] = useState<"w01" | null>(null);
+  const labModeRef = useRef<"w01" | null>(null);
   const [orderAudits, setOrderAudits] = useState<OrderAuditEntry[]>(
     seed.orderAudits,
   );
@@ -889,6 +899,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setOrderAudits(orderAuditsRef.current);
       setReturnBook(returnBookRef.current);
       setCurrentUserId(activeId);
+      const hydratedLab =
+        (src as PersistedState).labMode === "w01" ? "w01" : null;
+      labModeRef.current = hydratedLab;
+      setLabMode(hydratedLab);
       writeStorage({
         version: STORAGE_VERSION,
         users: usersRef.current,
@@ -914,6 +928,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         returnBook: returnBookRef.current,
         orderAudits: orderAuditsRef.current,
         currentUserId: activeId,
+        labMode: hydratedLab,
       });
       setLastSavedAt(Date.now());
     } catch {
@@ -966,7 +981,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setFinanceAudits(seedData.financeAudits ?? []);
         setOrderAudits([]);
         setCurrentUserId("U001");
-        writeStorage({ version: STORAGE_VERSION, ...seedData });
+        labModeRef.current = null;
+        setLabMode(null);
+        writeStorage({ version: STORAGE_VERSION, ...seedData, labMode: null });
       } catch {
         /* last resort: still mark hydrated */
       }
@@ -1002,6 +1019,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       returnBook,
       orderAudits,
       currentUserId,
+      labMode,
     });
     setLastSavedAt(Date.now());
   }, [
@@ -1029,6 +1047,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     financeAudits,
     returnBook,
     currentUserId,
+    labMode,
   ]);
 
   useEffect(() => {
@@ -1189,6 +1208,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ),
         };
       }
+      const asOf = options?.asOfDate ?? todayLocalDate();
+      const requested =
+        options?.requestedDate ??
+        (() => {
+          const d = new Date(`${asOf}T12:00:00`);
+          d.setDate(d.getDate() + 5);
+          return d.toISOString().slice(0, 10);
+        })();
       const result = convertQuoteToOrder(
         quote,
         quotationDetails,
@@ -1197,9 +1224,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ordersRef.current,
         orderDetailsRef.current,
         {
-          asOfDate: options?.asOfDate ?? WEEK8_BUSINESS_DATE,
-          requestedDate: options?.requestedDate ?? "2026-11-23",
-          promisedDate: options?.promisedDate ?? "2026-11-23",
+          asOfDate: asOf,
+          requestedDate: requested,
+          promisedDate: options?.promisedDate ?? requested,
         },
       );
       if (!result.ok || !result.order || !result.details) return result;
@@ -1759,8 +1786,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const createCustomer = useCallback(
     (input: CustomerCreateInput): ActionResult => {
       const list = customersRef.current;
-      const id = nextCustomerId(list);
-      if (list.some((c) => c.Customer_ID === id)) {
+      const requested =
+        typeof input.Customer_ID === "string" ? input.Customer_ID.trim() : "";
+      let id: string;
+      if (requested) {
+        const norm = normalizeCustomerId(requested);
+        if (!norm.ok || !norm.value) {
+          return {
+            ok: false,
+            message: norm.error,
+            errors: { Customer_ID: norm.error },
+          };
+        }
+        id = norm.value;
+      } else {
+        id = nextCustomerId(list);
+      }
+      if (list.some((c) => c.Customer_ID.toUpperCase() === id.toUpperCase())) {
         return {
           ok: false,
           message: `客戶編號 ${id} 已存在，無法建立。`,
@@ -1856,13 +1898,100 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const createProduct = useCallback(
     (input: ProductCreateInput): ProductActionResult => {
       const list = productsRef.current;
-      const id = nextProductId(list);
+      const requested =
+        typeof input.Product_ID === "string" ? input.Product_ID.trim() : "";
+      let id: string;
+      if (requested) {
+        const norm = normalizeProductId(requested);
+        if (!norm.ok || !norm.value) {
+          return {
+            ok: false,
+            message: norm.error,
+            errors: { Product_ID: norm.error },
+          };
+        }
+        id = norm.value;
+      } else {
+        id = nextProductId(list);
+      }
+      if (list.some((p) => p.Product_ID.toUpperCase() === id.toUpperCase())) {
+        return {
+          ok: false,
+          message: `商品編號 ${id} 已存在，無法建立。`,
+          errors: { Product_ID: `商品編號 ${id} 已存在。` },
+        };
+      }
+
+      let opening = 0;
+      if (
+        input.Opening_Stock !== undefined &&
+        input.Opening_Stock !== "" &&
+        input.Opening_Stock !== null
+      ) {
+        const parsed = parseNonNegInt(input.Opening_Stock, "期初庫存");
+        if (!parsed.ok) {
+          return {
+            ok: false,
+            message: parsed.error,
+            errors: { form: parsed.error },
+          };
+        }
+        opening = parsed.value ?? 0;
+      }
+
       const built = buildNewProduct(id, input, activeUser().Role);
       if (!built.product) {
         return { ok: false, message: built.message, errors: built.errors };
       }
       productsRef.current = [...list, built.product];
       setProducts(productsRef.current);
+
+      if (opening > 0) {
+        const moveResult = createStockMove(
+          {
+            productId: id,
+            moveType: "期初",
+            qty: opening,
+            asDraft: false,
+            note: `新增商品 ${id} 期初`,
+            sourceDocId: `OP-${id}`,
+            role: activeUser().Role,
+          },
+          productsRef.current,
+          stockMovesRef.current,
+          stockReservationsRef.current,
+        );
+        if (!moveResult.ok) {
+          // 回滾商品，避免有主檔無庫存／半套狀態
+          productsRef.current = list;
+          setProducts(list);
+          return {
+            ok: false,
+            message: moveResult.message ?? "期初入帳失敗。",
+            errors: { form: moveResult.message },
+          };
+        }
+        if (moveResult.products) {
+          productsRef.current = moveResult.products;
+          setProducts(moveResult.products);
+        }
+        if (moveResult.moves) {
+          stockMovesRef.current = moveResult.moves;
+          setStockMoves(moveResult.moves);
+        }
+        if (moveResult.reservations) {
+          stockReservationsRef.current = moveResult.reservations;
+          setStockReservations(moveResult.reservations);
+        }
+        const product =
+          productsRef.current.find((p) => p.Product_ID === id) ?? built.product;
+        return {
+          ok: true,
+          product,
+          message: `已建立 ${id}（期初 ${opening}）`,
+        };
+      }
+
       return {
         ok: true,
         product: built.product,
@@ -2008,6 +2137,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       financeAuditsRef.current = next.financeAudits ?? [];
       orderAuditsRef.current = next.orderAudits ?? [];
       currentUserIdRef.current = next.currentUserId;
+      const nextLab = next.labMode === "w01" ? "w01" : null;
+      labModeRef.current = nextLab;
       setUsers(next.users);
       setOrders(next.orders);
       setOrderDetails(next.orderDetails);
@@ -2032,9 +2163,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       returnBookRef.current = normalizeReturnBook(next.returnBook);
       setReturnBook(returnBookRef.current);
       setCurrentUserId(next.currentUserId);
+      setLabMode(nextLab);
       writeStorage({
         version: STORAGE_VERSION,
         ...next,
+        labMode: nextLab,
         returnBook: returnBookRef.current,
       });
       setSimLoadError(false);
@@ -2049,7 +2182,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetDemoData = useCallback(() => {
-    applySeedLike(cloneSeed());
+    applySeedLike({ ...cloneSeed(), labMode: null });
+  }, [applySeedLike]);
+
+  /** 第1週本機交易實驗室：空白主檔／單據，僅保留使用者 */
+  const startWeek1Lab = useCallback(() => {
+    const users =
+      usersRef.current.length > 0
+        ? usersRef.current.map((u) => ({ ...u }))
+        : cloneSeed().users;
+    applySeedLike({
+      users,
+      orders: [],
+      orderDetails: [],
+      customers: [],
+      products: [],
+      quotations: [],
+      quotationDetails: [],
+      stockMoves: [],
+      stockReservations: [],
+      shipments: [],
+      shipmentDetails: [],
+      deliveryLogs: [],
+      receivables: [],
+      payments: [],
+      invoices: [],
+      invoiceDetails: [],
+      arItems: [],
+      receipts: [],
+      allocations: [],
+      financeAudits: [],
+      returnBook: emptyReturnBook(),
+      orderAudits: [],
+      currentUserId: currentUserIdRef.current || "U001",
+      labMode: "w01",
+    });
+    return {
+      ok: true,
+      message: "已清空為第1週實驗室（僅保留登入帳號，可自建 C001／P001）。",
+    };
   }, [applySeedLike]);
 
   /** 第 11 週起點＝第 10 週 I09 完成：SO-B 確認、P002 26/15/11、P011 8/1/7 */
@@ -2335,7 +2506,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [applySeedLike, switchUser]);
 
   const financeKpi = useCallback(
-    (asOfDate: string = W12_BUSINESS_DATE) => {
+    (asOfDate: string = todayLocalDate()) => {
       const base = computeFinanceKpi(
         invoicesRef.current,
         arItemsRef.current,
@@ -2716,6 +2887,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setQuoteStatus,
     tryForceAcceptQuote,
     resetDemoData,
+    startWeek1Lab,
     loadBaselineData,
     loadDemoData,
     exportDemoJson,

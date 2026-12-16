@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useApp } from "@/lib/app-context";
 import { NAV_GROUPS } from "@/lib/nav";
+import { orderHref } from "@/lib/paths";
 
 type Hit = {
   id: string;
@@ -121,7 +122,7 @@ export function CommandPalette({
           group: "訂單",
           label: o.Order_ID,
           hint: `${customerName(o.Customer_ID)} · ${o.Order_Status}`,
-          href: `/orders/${o.Order_ID}/`,
+          href: orderHref(o.Order_ID),
         });
       }
     }

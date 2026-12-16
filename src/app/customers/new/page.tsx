@@ -9,7 +9,7 @@ export default function NewCustomerPage() {
     <div className="space-y-5 animate-rise">
       <PageHeader
         title="新增客戶"
-        description="必填客戶名稱；編號自動產生（最大流水號 +1）。預設：零售／現結／額度 0／啟用。"
+        description="必填客戶名稱；可指定 Customer_ID（如 C001）或留白自動流水號。預設：零售／現結／額度 0／啟用。"
         actions={
           <Link
             href="/customers/"

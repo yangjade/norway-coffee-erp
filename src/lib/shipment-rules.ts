@@ -328,11 +328,12 @@ export function createShipmentDraft(
     return { ok: false, message: "出貨明細不可為空。" };
   }
 
-  const shipDate = input.shipmentDate?.trim() || BUSINESS_DATE_W11;
+  const today = todayLocalDate();
+  // 預設今日；第11週示範仍可顯式傳 BUSINESS_DATE_W11
+  const shipDate = input.shipmentDate?.trim() || today;
   if (shipDate < order.Order_Date) {
     return { ok: false, message: "離倉日不得早於訂單日。" };
   }
-  const today = todayLocalDate();
   // 允許教學日；但不可用「遠未來」冒充已出貨（超過今天＋30 天擋）
   if (shipDate > today && shipDate > BUSINESS_DATE_W11) {
     const maxFuture = new Date();

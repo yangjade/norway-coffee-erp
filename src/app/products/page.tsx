@@ -36,11 +36,10 @@ export default function ProductsPage() {
       if (min != null && !Number.isNaN(min) && p.List_Price < min) return false;
       if (max != null && !Number.isNaN(max) && p.List_Price > max) return false;
       if (!needle) return true;
+      // 僅比對代號＋名稱（不含分類／說明，避免搜「1」誤中 T001／第10週等說明文字）
       return (
         p.Product_ID.toLowerCase().includes(needle) ||
-        p.Product_Name.toLowerCase().includes(needle) ||
-        p.Category.toLowerCase().includes(needle) ||
-        (p.Description || "").toLowerCase().includes(needle)
+        p.Product_Name.toLowerCase().includes(needle)
       );
     });
     rows.sort((a, b) => {

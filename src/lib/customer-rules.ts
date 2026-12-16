@@ -49,6 +49,23 @@ export function nextCustomerId(customers: Customer[]): string {
   return `C${String(next).padStart(3, "0")}`;
 }
 
+/** 正規化／檢核客戶編號（允許 C001 或自訂 C + 數字） */
+export function normalizeCustomerId(raw: unknown): {
+  ok: boolean;
+  value?: string;
+  error?: string;
+} {
+  const s = typeof raw === "string" ? raw.trim().toUpperCase() : "";
+  if (!s) return { ok: false, error: "客戶編號不可為空。" };
+  if (!/^C\d{3,}$/.test(s)) {
+    return {
+      ok: false,
+      error: "客戶編號須為 C + 至少三碼數字（例如 C001）。",
+    };
+  }
+  return { ok: true, value: s };
+}
+
 export function nowIso(): string {
   return new Date().toISOString();
 }

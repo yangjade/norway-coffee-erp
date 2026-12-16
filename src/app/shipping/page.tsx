@@ -16,6 +16,7 @@ import type {
   Shipment,
   ShipmentStatus,
 } from "@/lib/types";
+import { orderHref } from "@/lib/paths";
 
 class ShippingErrorBoundary extends Component<
   { children: ReactNode },
@@ -172,9 +173,13 @@ function ShippingPageInner() {
       setError("請選擇來源訂單。");
       return;
     }
+    const order = orders.find((o) => o.Order_ID === createOrderId);
+    const today = new Date().toISOString().slice(0, 10);
+    const shipmentDate =
+      order && order.Order_Date > today ? order.Order_Date : today;
     const result = createShipmentFromOrder({
       orderId: createOrderId,
-      shipmentDate: "2026-11-25",
+      shipmentDate,
       deliveryMethod: "宅配",
       carrier,
       trackingNo: tracking,
@@ -481,7 +486,7 @@ function ShippingPageInner() {
                       </td>
                       <td>
                         <Link
-                          href={`/orders/${s.Order_ID}/`}
+                          href={orderHref(s.Order_ID)}
                           className="font-mono text-xs text-[var(--brand)]"
                         >
                           {s.Order_ID}
@@ -523,7 +528,7 @@ function ShippingPageInner() {
                 {shipmentStatusLabelZh(selected.Shipment_Status)} ·{" "}
                 {deliveryStatusLabelZh(selected.Delivery_Status)} · 訂單{" "}
                 <Link
-                  href={`/orders/${selected.Order_ID}/`}
+                  href={orderHref(selected.Order_ID)}
                   className="font-mono text-[var(--brand)]"
                 >
                   {selected.Order_ID}

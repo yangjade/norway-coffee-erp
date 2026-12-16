@@ -13,6 +13,7 @@ import { formatTwd } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, paginate } from "@/lib/list-utils";
 import { isLateDelivery, ORDER_STATUSES, statusLabelZh } from "@/lib/order-rules";
 import type { OrderStatus } from "@/lib/types";
+import { orderHref } from "@/lib/paths";
 
 export default function OrdersPage() {
   const { orders, customers, customerName, simLoadError } = useApp();
@@ -229,7 +230,7 @@ export default function OrdersPage() {
                       <tr key={o.Order_ID}>
                         <td>
                           <Link
-                            href={`/orders/${o.Order_ID}/`}
+                            href={orderHref(o.Order_ID)}
                             className="font-mono text-xs text-[var(--brand)] underline"
                           >
                             {o.Order_ID}
@@ -250,7 +251,7 @@ export default function OrdersPage() {
                         </td>
                         <td>
                           <Link
-                            href={`/orders/${o.Order_ID}/`}
+                            href={orderHref(o.Order_ID)}
                             className="btn-ghost px-2 py-1 text-xs"
                           >
                             詳情

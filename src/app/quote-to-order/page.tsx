@@ -9,6 +9,7 @@ import { useApp } from "@/lib/app-context";
 import { formatTwd } from "@/lib/format";
 import { orderAlreadyFromQuote } from "@/lib/order-rules";
 import { addDays, statusLabel, todayLocalDate } from "@/lib/quotation-rules";
+import { orderHref } from "@/lib/paths";
 
 export default function QuoteToOrderPage() {
   const router = useRouter();
@@ -46,7 +47,7 @@ export default function QuoteToOrderPage() {
       return;
     }
     setFlash(result.message ?? "已轉單");
-    router.push(`/orders/${result.order.Order_ID}/`);
+    router.push(orderHref(result.order.Order_ID));
   }
 
   if (!hydrated) {
@@ -139,7 +140,7 @@ export default function QuoteToOrderPage() {
                     <td>
                       {linked ? (
                         <Link
-                          href={`/orders/${linked.Order_ID}/`}
+                          href={orderHref(linked.Order_ID)}
                           className="btn-ghost px-2 py-1 text-xs"
                         >
                           開啟原訂單
