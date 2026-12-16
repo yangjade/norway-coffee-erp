@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>挪威的咖啡｜配銷 ERP（本機單檔）</title>
+<style>
+:root{
+  --background:#f3efe8;--foreground:#3a3f3c;--surface:#faf8f4;--surface-muted:#f1ece4;
+  --border:#e2dbd0;--border-soft:#ebe5db;--muted:#7a817c;--brand:#5f7468;--brand-deep:#4a5c52;
+  --brand-mid:#7a9084;--brand-soft:#e4ebe6;--accent:#a89078;--linen:#eee8df;--paper:#fbf9f5;
+  --danger:#b56a62;--danger-bg:#faf0ee;--danger-border:#ebd4d0;--warn-bg:#faf6ee;--warn-border:#e8dcc6;
+  --radius:18px;--radius-sm:12px;
+  --shadow-lift:0 2px 6px rgba(74,92,82,.04),0 12px 32px rgba(74,92,82,.05);
+  --font-sans:"Noto Sans TC","Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font-display:"Noto Serif TC","Source Han Serif TC","Songti TC",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%;font-family:var(--font-sans);color:var(--foreground);
+  background:linear-gradient(168deg,#f7f4ef 0%,#f3efe8 48%,#efe9e0 100%);letter-spacing:.015em;line-height:1.65}
+a{color:var(--brand);text-decoration:none}
+a:hover{text-decoration:underline}
+.shell{display:flex;min-height:100vh}
+.sidebar{width:240px;flex-shrink:0;background:#4a5c52;color:#f5f2ec;padding:1.1rem .85rem;display:flex;flex-direction:column;gap:.35rem}
+.brand{display:flex;align-items:center;gap:.65rem;padding:.4rem .5rem 1rem}
+.brand-mark{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8dcc8,#8a9a8e 55%,#4a5c52);border:2px solid rgba(255,255,255,.25)}
+.brand-word{font-size:.78rem;letter-spacing:.08em;opacity:.95}
+.brand-sub{font-size:.7rem;opacity:.7;margin-top:.1rem}
+.nav-sec{font-size:.65rem;letter-spacing:.12em;opacity:.55;padding:.55rem .55rem .2rem;text-transform:uppercase}
+.nav a{display:block;color:#f5f2ec;padding:.45rem .65rem;border-radius:10px;font-size:.9rem;text-decoration:none}
+.nav a:hover,.nav a.active{background:rgba(255,255,255,.12);text-decoration:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 1.25rem;border-bottom:1px solid var(--border-soft);background:rgba(250,248,244,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
+.topbar .hint{font-size:.8rem;color:var(--muted)}
+.content{padding:1.25rem 1.4rem 2.5rem;max-width:1100px}
+.font-display{font-family:var(--font-display);font-weight:600;color:var(--brand-deep)}
+h1.font-display{font-size:1.75rem;margin:0 0 .35rem;letter-spacing:.04em}
+.page-desc{color:var(--muted);font-size:.9rem;margin:0 0 1.1rem}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.1rem;box-shadow:var(--shadow-lift)}
+.field{width:100%;border:1px solid var(--border);border-radius:10px;padding:.55rem .7rem;background:#fff;font:inherit;color:inherit}
+.field:focus{outline:2px solid var(--brand-soft);border-color:var(--brand-mid)}
+label.block{display:block;margin-bottom:.85rem}
+label.block>span{display:block;font-size:.72rem;color:var(--muted);margin-bottom:.3rem;font-weight:600}
+.btn-primary,.btn-ghost{border-radius:999px;padding:.5rem 1rem;font:inherit;cursor:pointer;border:1px solid transparent}
+.btn-primary{background:var(--brand-deep);color:#faf8f4}
+.btn-primary:hover{background:#3d4d44}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--brand-deep)}
+.btn-ghost:hover{background:var(--linen)}
+.btn-danger{color:var(--danger)}
+.grid2{display:grid;gap:1rem;grid-template-columns:1fr 1fr}
+@media(max-width:800px){.shell{flex-direction:column}.sidebar{width:100%}.grid2{grid-template-columns:1fr}}
+.table-shell{overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:.55rem .7rem;border-bottom:1px solid var(--border-soft);text-align:left}
+th{font-size:.72rem;color:var(--muted);font-weight:600;background:var(--linen)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem}
+.notice{padding:.75rem 1rem;border-radius:var(--radius-sm);margin-bottom:1rem;font-size:.9rem}
+.notice.info{background:var(--brand-soft);border:1px solid #c5d3cb}
+.notice.error{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger)}
+.notice.success{background:#eaf3ea;border:1px solid #c5d9c5}
+.toast-stack{position:fixed;right:1rem;bottom:1rem;z-index:50;display:flex;flex-direction:column;gap:.5rem;max-width:22rem}
+.toast{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.7rem .9rem;box-shadow:var(--shadow-lift);font-size:.85rem}
+.toast.error{border-color:var(--danger-border);background:var(--danger-bg)}
+.toast.success{border-color:#c5d9c5;background:#eaf3ea}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.75rem;margin-bottom:1rem}
+.kpi .card{background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius-sm);padding:.85rem}
+.kpi .n{font-size:1.4rem;font-weight:700;color:var(--brand-deep);font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:gap:.5rem;align-items:center;margin-top:1rem}
+.badge{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:.72rem;background:var(--brand-soft);color:var(--brand-deep)}
+.badge.ok{background:#eaf3ea}
+.badge.warn{background:var(--warn-bg)}
+.dialog-backdrop{position:fixed;inset:0;background:rgba(58,63,60,.35);display:flex;align-items:center;justify-content:center;z-index:40;padding:1rem}
+.dialog{background:var(--surface);border-radius:var(--radius);padding:1.25rem;max-width:420px;width:100%;box-shadow:var(--shadow-lift)}
+.hidden{display:none!important}
+.totals{margin-top:1rem;padding:1rem;background:var(--linen);border-radius:var(--radius-sm)}
+.totals .row{display:flex;justify-content:space-between;margin:.25rem 0}
+.err{color:var(--danger);font-size:.75rem;margin-top:.25rem}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div>
+        <div class="brand-word">NORWAY COFFEE</div>
+        <div class="brand-sub">挪威的咖啡 · ERP 單檔</div>
+      </div>
+    </div>
+    <div class="nav" id="nav"></div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="hint" id="persistHint">本機 localStorage · file:// 可用</div>
+      <div class="hint">admin／admin · <span id="userLabel">管理者甲</span></div>
+    </header>
+    <main class="content" id="app"></main>
+  </div>
+</div>
+<div class="toast-stack" id="toasts" aria-live="polite"></div>
+<script>
+(function(){
+"use strict";
+const TAX_RATE = 0.05;
+const STORAGE_KEY = "norway-coffee-erp-standalone-w01-v1";
+const AUTH_KEY = "norway-coffee-erp-auth-v1";
+
+const USERS = [
+  {User_ID:"U001",User_Name:"管理者甲",Role:"Admin",Is_Active:true},
+  {User_ID:"U002",User_Name:"業務乙",Role:"Staff",Is_Active:true},
+];
+
+function today(){ return new Date().toISOString().slice(0,10); }
+function addDays(ymd,n){ const d=new Date(ymd+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function fmt(n){ return new Intl.NumberFormat("zh-TW").format(Math.round(n||0)); }
+function uid(prefix, list, field){
+  let max=0;
+  for(const x of list){
+    const m=new RegExp("^"+prefix+"(\\d+)$","i").exec(String(x[field]||"").trim());
+    if(m){ const n=parseInt(m[1],10); if(!isNaN(n)&&n>max) max=n; }
+  }
+  return prefix+String(max+1).padStart(3,"0");
+}
+function nextDated(prefix, list, field, asOf){
+  const p = prefix + asOf.replace(/-/g,"") + "-";
+  let max=0;
+  for(const x of list){
+    const id=String(x[field]||"");
+    if(id.startsWith(p)){ const n=parseInt(id.slice(p.length),10); if(!isNaN(n)&&n>max) max=n; }
+  }
+  return p+String(max+1).padStart(3,"0");
+}
+function toast(msg, tone){
+  const el=document.createElement("div");
+  el.className="toast"+(tone==="error"?" error":tone==="success"?" success":"");
+  el.textContent=msg;
+  document.getElementById("toasts").appendChild(el);
+  setTimeout(()=>el.remove(), 3200);
+}
+function emptyState(){
+  return {
+    version:1, labMode:null, currentUserId:"U001",
+    users: USERS.map(u=>({...u})),
+    customers:[], products:[], quotations:[], quotationDetails:[],
+    orders:[], orderDetails:[],
+    stockMoves:[], stockReservations:[],
+    shipments:[], shipmentDetails:[],
+  };
+}
+function load(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(!raw) return emptyState();
+    const p=JSON.parse(raw);
+    if(!p||typeof p!=="object") return emptyState();
+    const e=emptyState();
+    for(const k of Object.keys(e)){ if(Array.isArray(e[k]) && Array.isArray(p[k])) e[k]=p[k]; }
+    if(p.labMode==="w01") e.labMode="w01";
+    if(typeof p.currentUserId==="string") e.currentUserId=p.currentUserId;
+    if(Array.isArray(p.users)&&p.users.length) e.users=p.users;
+    return e;
+  }catch{ return emptyState(); }
+}
+function save(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  document.getElementById("persistHint").textContent="資料已同步 · 已儲存於本機";
+}
+let state=load();
+let dialog=null;
+
+function currentUser(){ return state.users.find(u=>u.User_ID===state.currentUserId)||state.users[0]; }
+function isAdmin(){ return currentUser().Role==="Admin"; }
+function customerName(id){ const c=state.customers.find(x=>x.Customer_ID===id); return c?c.Customer_Name:id; }
+function productName(id){ const p=state.products.find(x=>x.Product_ID===id); return p?p.Product_Name:id; }
+function reservedOf(pid){
+  return state.stockReservations.filter(r=>r.Product_ID===pid && r.Is_Active).reduce((s,r)=>s+r.Qty,0);
+}
+function availableOf(p){ return p.On_Hand - reservedOf(p.Product_ID); }
+
+function startWeek1Lab(){
+  const users=state.users.map(u=>({...u}));
+  const uid=state.currentUserId;
+  state=emptyState();
+  state.users=users;
+  state.currentUserId=uid;
+  state.labMode="w01";
+  save();
+  toast("已清空為第1週實驗室（僅保留登入帳號）。","success");
+  route();
+}
+function exportBackup(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="norway-coffee-erp-backup-"+today()+".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("已匯出本機備份 JSON","success");
+}
+function importBackup(file){
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const p=JSON.parse(String(reader.result||""));
+      if(!p||typeof p!=="object") throw new Error("格式錯誤");
+      const e=emptyState();
+      for(const k of Object.keys(e)){ if(Array.isArray(e[k]) && Array.isArray(p[k])) e[k]=p[k]; }
+      if(p.labMode==="w01") e.labMode="w01";
+      if(typeof p.currentUserId==="string") e.currentUserId=p.currentUserId;
+      if(Array.isArray(p.users)&&p.users.length) e.users=p.users;
+      state=e; save();
+      toast("已匯入備份","success");
+      route();
+    }catch(err){ toast("無法匯入："+(err.message||"JSON 錯誤"),"error"); }
+  };
+  reader.readAsText(file);
+}
+
+/* —— Auth —— */
+function ensureAuth(){
+  try{
+    const raw=localStorage.getItem(AUTH_KEY);
+    if(raw){ const s=JSON.parse(raw); if(s&&s.userId){ state.currentUserId=s.userId; return true; } }
+  }catch{}
+  return false;
+}
+function login(user, pass){
+  const u=String(user||"").trim().toLowerCase();
+  const map={admin:{id:"U001",role:"Admin",name:"管理者甲"},staff:{id:"U002",role:"Staff",name:"業務乙"}};
+  if(!map[u]||pass!==u) return {ok:false,message:"帳號或密碼不正確"};
+  localStorage.setItem(AUTH_KEY, JSON.stringify({userId:map[u].id,role:map[u].role,displayName:map[u].name,loggedInAt:new Date().toISOString()}));
+  state.currentUserId=map[u].id; save();
+  return {ok:true};
+}
+
+/* —— Domain —— */
+function normalizeCustomerId(raw){
+  const s=String(raw||"").trim().toUpperCase();
+  if(!s) return {ok:false,error:"客戶編號不可為空。"};
+  if(!/^C\d{3,}$/.test(s)) return {ok:false,error:"客戶編號須為 C + 至少三碼數字（例如 C001）。"};
+  return {ok:true,value:s};
+}
+function normalizeProductId(raw){
+  const s=String(raw||"").trim().toUpperCase();
+  if(!s) return {ok:false,error:"商品編號不可為空。"};
+  if(!/^P\d{3,}$/.test(s)) return {ok:false,error:"商品編號須為 P + 至少三碼數字（例如 P001）。"};
+  return {ok:true,value:s};
+}
+function createCustomer(input){
+  const requested=(input.Customer_ID||"").trim();
+  let id;
+  if(requested){
+    const n=normalizeCustomerId(requested);
+    if(!n.ok) return {ok:false,message:n.error};
+    id=n.value;
+  } else id=uid("C", state.customers, "Customer_ID");
+  if(state.customers.some(c=>c.Customer_ID.toUpperCase()===id.toUpperCase()))
+    return {ok:false,message:`客戶編號 ${id} 已存在，無法建立。`};
+  const name=String(input.Customer_Name||"").trim();
+  if(!name) return {ok:false,message:"客戶名稱為必填。"};
+  const c={
+    Customer_ID:id, Customer_Name:name, Customer_Type:input.Customer_Type||"零售",
+    Phone:input.Phone||"", Email:input.Email||"", Payment_Terms:input.Payment_Terms||"現結",
+    Credit_Limit:Number(input.Credit_Limit)||0, Is_Active:true, Notes:input.Notes||"",
+    Contact:input.Contact||"", Created_At:new Date().toISOString(), Updated_At:new Date().toISOString(),
+  };
+  state.customers.push(c); save();
+  return {ok:true,customer:c,message:`已建立 ${id}`};
+}
+function createProduct(input){
+  const requested=(input.Product_ID||"").trim();
+  let id;
+  if(requested){
+    const n=normalizeProductId(requested);
+    if(!n.ok) return {ok:false,message:n.error};
+    id=n.value;
+  } else id=uid("P", state.products, "Product_ID");
+  if(state.products.some(p=>p.Product_ID.toUpperCase()===id.toUpperCase()))
+    return {ok:false,message:`商品編號 ${id} 已存在，無法建立。`};
+  const name=String(input.Product_Name||"").trim();
+  if(!name) return {ok:false,message:"商品名稱為必填。"};
+  let opening=0;
+  if(input.Opening_Stock!==undefined && input.Opening_Stock!==""){
+    const o=Number(input.Opening_Stock);
+    if(!Number.isInteger(o)||o<0) return {ok:false,message:"期初庫存須為非負整數。"};
+    opening=o;
+  }
+  const list=Number(input.List_Price); const cost=Number(input.Cost);
+  if(!Number.isInteger(list)||list<0) return {ok:false,message:"List_Price 須為非負整數。"};
+  if(!Number.isInteger(cost)||cost<0) return {ok:false,message:"Cost 須為非負整數。"};
+  const p={
+    Product_ID:id, Product_Name:name, Category:input.Category||"咖啡豆", Unit:input.Unit||"包",
+    List_Price:list, Cost:cost, On_Hand:0, Is_Active:true, Description:input.Description||"",
+  };
+  state.products.push(p);
+  if(opening>0){
+    const move={Move_ID:uid("M",state.stockMoves,"Move_ID"),Product_ID:id,Move_Type:"期初",Qty:opening,Status:"Posted",
+      Source_Doc_ID:"OP-"+id,Note:`新增商品 ${id} 期初`,Move_Date:today()};
+    state.stockMoves.push(move);
+    p.On_Hand=opening;
+  }
+  save();
+  return {ok:true,product:p,message:opening?`已建立 ${id}（期初 ${opening}）`:`已建立 ${id}`};
+}
+function createQuote(input){
+  const cust=state.customers.find(c=>c.Customer_ID===input.Customer_ID && c.Is_Active);
+  if(!cust) return {ok:false,message:"請選擇有效客戶。"};
+  const lines=(input.lines||[]).filter(l=>l.Product_ID && l.Qty>0);
+  if(!lines.length) return {ok:false,message:"至少一筆明細。"};
+  const qid=uid("Q", state.quotations, "Quote_ID");
+  let subtotal=0; const details=[];
+  lines.forEach((l,i)=>{
+    const prod=state.products.find(p=>p.Product_ID===l.Product_ID);
+    if(!prod||!prod.Is_Active) throw new Error("商品無效");
+    const amt=Math.round(l.Qty*prod.List_Price);
+    subtotal+=amt;
+    details.push({Quote_ID:qid,Line_No:i+1,Product_ID:l.Product_ID,Product_Name_Snapshot:prod.Product_Name,
+      Unit_Snapshot:prod.Unit,Qty:l.Qty,Unit_Price:prod.List_Price,Discount_Rate:0,Line_Amount:amt});
+  });
+  const discount=Number(input.Discount_Amount)||0;
+  const taxable=Math.max(0,subtotal-discount);
+  const tax=Math.round(taxable*TAX_RATE);
+  const q={
+    Quote_ID:qid, Customer_ID:cust.Customer_ID, Quote_Date:input.Quote_Date||today(),
+    Valid_Until:input.Valid_Until||addDays(today(),14), Status:"Draft",
+    Subtotal:subtotal, Discount_Amount:discount, Taxable_Base:taxable,
+    Tax_Rate:TAX_RATE, Tax_Amount:tax, Total_Amount:taxable+tax, Notes:input.Notes||"",
+  };
+  state.quotations.push(q);
+  state.quotationDetails.push(...details);
+  save();
+  return {ok:true,quotation:q};
+}
+function setQuoteStatus(qid, status){
+  const q=state.quotations.find(x=>x.Quote_ID===qid);
+  if(!q) return {ok:false,message:"找不到報價"};
+  if(status==="Sent" && q.Status!=="Draft") return {ok:false,message:"僅草稿可送出"};
+  if(status==="Accepted" && q.Status!=="Sent") return {ok:false,message:"僅已送出可接受"};
+  if(status==="Accepted" && !isAdmin()) return {ok:false,message:"接受僅管理者"};
+  q.Status=status; save();
+  return {ok:true,message:"已更新"};
+}
+function convertQuote(qid){
+  const q=state.quotations.find(x=>x.Quote_ID===qid);
+  if(!q) return {ok:false,message:"找不到報價"};
+  if(q.Status!=="Accepted") return {ok:false,message:"僅已接受可轉單"};
+  const existing=state.orders.find(o=>o.Quote_ID===qid);
+  if(existing) return {ok:true,order:existing,message:`此報價已轉為 ${existing.Order_ID}`};
+  const lines=state.quotationDetails.filter(d=>d.Quote_ID===qid);
+  const asOf=today();
+  const oid=nextDated("SO-", state.orders, "Order_ID", asOf);
+  const requested=addDays(asOf,5);
+  const details=lines.map((l,i)=>({
+    Detail_ID:uid("D",state.orderDetails,"Detail_ID")+i, // unique enough
+    Order_ID:oid, Product_ID:l.Product_ID, Product_Name_Snapshot:l.Product_Name_Snapshot,
+    Unit_Snapshot:l.Unit_Snapshot, Qty:l.Qty, Unit_Price:l.Unit_Price, Discount_Rate:0,
+    Line_Amount:l.Line_Amount, Shipped_Qty:0,
+  }));
+  // fix Detail_IDs properly
+  details.forEach((d,i)=>{ d.Detail_ID="D"+String(state.orderDetails.length+i+1).padStart(3,"0"); });
+  const subtotal=details.reduce((s,d)=>s+d.Line_Amount,0);
+  const tax=Math.round(subtotal*TAX_RATE);
+  const cust=state.customers.find(c=>c.Customer_ID===q.Customer_ID);
+  const order={
+    Order_ID:oid, Order_Date:asOf, Customer_ID:q.Customer_ID, Order_Status:"Draft", Quote_ID:qid,
+    Requested_Date:requested, Promised_Date:requested, Delivery_Agreed:false,
+    Ship_To_Name:cust?cust.Customer_Name:"", Ship_To_Address:"台北市教學路 100 號（挪威的咖啡示範）",
+    Payment_Terms_Snapshot: cust && cust.Payment_Terms==="現結" ? "匯款後出貨" : (cust?cust.Payment_Terms:"匯款後出貨"),
+    Subtotal:subtotal, Tax_Rate:TAX_RATE, Tax_Amount:tax, Total_Amount:subtotal+tax, Stock_Deducted:false,
+  };
+  state.orders.push(order);
+  state.orderDetails.push(...details);
+  save();
+  return {ok:true,order,message:`已由 ${qid} 建立草稿訂單 ${oid}（總額 ${fmt(order.Total_Amount)}）`};
+}
+function confirmOrder(oid){
+  const order=state.orders.find(o=>o.Order_ID===oid);
+  if(!order) return {ok:false,message:"找不到訂單"};
+  if(order.Order_Status!=="Draft") return {ok:false,message:"僅草稿可確認"};
+  if(!order.Ship_To_Address) return {ok:false,message:"缺少收貨地址"};
+  if(order.Promised_Date<order.Order_Date) return {ok:false,message:"承諾交貨日不可早於訂單日"};
+  if(order.Requested_Date<order.Order_Date) return {ok:false,message:"期望交貨日不可早於訂單日"};
+  const lines=state.orderDetails.filter(d=>d.Order_ID===oid);
+  for(const d of lines){
+    const p=state.products.find(x=>x.Product_ID===d.Product_ID);
+    if(!p) return {ok:false,message:"商品不存在"};
+    const avail=availableOf(p);
+    if(d.Qty>avail) return {ok:false,message:`庫存不足：${p.Product_ID} 可用 ${avail}，需求 ${d.Qty}`};
+  }
+  for(const d of lines){
+    state.stockReservations.push({
+      Reservation_ID:uid("R",state.stockReservations,"Reservation_ID"),
+      Order_ID:oid, Order_Line:d.Detail_ID, Product_ID:d.Product_ID, Qty:d.Qty, Is_Active:true,
+    });
+  }
+  order.Order_Status="Confirmed";
+  save();
+  return {ok:true,message:"訂單已確認並保留庫存（現有不變；保留↑、可用↓）。"};
+}
+function createShipment(orderId, tracking){
+  const order=state.orders.find(o=>o.Order_ID===orderId);
+  if(!order) return {ok:false,message:"找不到該訂單。"};
+  if(order.Order_Status!=="Confirmed") return {ok:false,message:"僅已確認訂單可出貨。"};
+  const lines=state.orderDetails.filter(d=>d.Order_ID===orderId);
+  const shipable=[];
+  for(const d of lines){
+    const rem=d.Qty-(d.Shipped_Qty||0);
+    const res=state.stockReservations.find(r=>r.Order_Line===d.Detail_ID && r.Is_Active);
+    if(rem>0 && res) shipable.push({d,rem,res});
+  }
+  if(!shipable.length) return {ok:false,message:"沒有可出貨剩餘／保留。"};
+  const track=String(tracking||"").trim();
+  if(!track) return {ok:false,message:"宅配須填追蹤號。"};
+  const shipDate=order.Order_Date>today()?order.Order_Date:today();
+  const sid=nextDated("SH-", state.shipments, "Shipment_ID", shipDate);
+  const header={
+    Shipment_ID:sid, Order_ID:orderId, Shipment_Date:shipDate, Shipment_Status:"Draft",
+    Delivery_Status:"Pending", Delivery_Method:"宅配", Carrier:"黑貓宅急便", Tracking_No:track,
+    Recipient:order.Ship_To_Name, Address_Snapshot:order.Ship_To_Address,
+  };
+  const details=shipable.map((x,i)=>({
+    Shipment_ID:sid, Line_No:i+1, Order_Line:x.d.Detail_ID, Product_ID:x.d.Product_ID,
+    Reservation_ID:x.res.Reservation_ID, Product_Name_Snapshot:x.d.Product_Name_Snapshot,
+    Unit_Snapshot:x.d.Unit_Snapshot, Ship_Qty:x.rem,
+  }));
+  state.shipments.push(header);
+  state.shipmentDetails.push(...details);
+  save();
+  return {ok:true,shipment:header,message:`已建立出貨草稿 ${sid}（庫存不變）`};
+}
+function postShipment(sid){
+  const ship=state.shipments.find(s=>s.Shipment_ID===sid);
+  if(!ship) return {ok:false,message:"找不到出貨單"};
+  if(ship.Shipment_Status==="Posted") return {ok:false,message:"已過帳，不可重複扣帳。"};
+  if(ship.Shipment_Status==="Cancelled") return {ok:false,message:"已作廢"};
+  if(ship.Delivery_Method==="宅配" && !String(ship.Tracking_No||"").trim())
+    return {ok:false,message:"宅配須填追蹤號。"};
+  const rows=state.shipmentDetails.filter(d=>d.Shipment_ID===sid);
+  // idempotent check
+  const already=state.stockMoves.some(m=>m.Source_Doc_ID===sid && m.Status==="Posted");
+  if(already){ ship.Shipment_Status="Posted"; save(); return {ok:false,message:"來源已有出庫異動，拒絕重複扣帳"}; }
+  for(const row of rows){
+    const p=state.products.find(x=>x.Product_ID===row.Product_ID);
+    if(!p || p.On_Hand < row.Ship_Qty) return {ok:false,message:`庫存不足，無法出貨：${row.Product_ID}`};
+  }
+  for(const row of rows){
+    const p=state.products.find(x=>x.Product_ID===row.Product_ID);
+    p.On_Hand -= row.Ship_Qty;
+    const res=state.stockReservations.find(r=>r.Reservation_ID===row.Reservation_ID);
+    if(res){ res.Is_Active=false; }
+    const od=state.orderDetails.find(d=>d.Detail_ID===row.Order_Line);
+    if(od) od.Shipped_Qty=(od.Shipped_Qty||0)+row.Ship_Qty;
+    state.stockMoves.push({
+      Move_ID:"M"+String(state.stockMoves.length+1).padStart(3,"0"),
+      Product_ID:row.Product_ID, Move_Type:"出貨出庫", Qty:-row.Ship_Qty, Status:"Posted",
+      Source_Doc_ID:sid, Source_Line_No:row.Line_No, Move_Date:today(),
+      Note:`出貨 ${sid} 扣帳`, Ref_Order_ID:ship.Order_ID,
+    });
+  }
+  ship.Shipment_Status="Posted";
+  ship.Posted_At=new Date().toISOString();
+  ship.Posted_By=currentUser().User_Name;
+  const order=state.orders.find(o=>o.Order_ID===ship.Order_ID);
+  if(order) order.Stock_Deducted=true;
+  save();
+  return {ok:true,message:"已過帳：現有↓保留↓"};
+}
+
+/* —— Router —— */
+const NAV=[
+  {href:"#/", label:"主頁總覽"},
+  {href:"#/customers", label:"客戶主檔"},
+  {href:"#/products", label:"產品主檔"},
+  {href:"#/quotations", label:"報價單"},
+  {href:"#/orders", label:"訂單"},
+  {href:"#/shipping", label:"出貨"},
+  {href:"#/inventory", label:"庫存查詢與設定"},
+  {href:"#/inventory/moves", label:"庫存異動紀錄"},
+  {href:"#/inventory/reservations", label:"訂單保留紀錄"},
+  {href:"#/settings", label:"設定"},
+];
+function path(){
+  const h=location.hash||"#/";
+  return h.replace(/^#/, "") || "/";
+}
+function go(p){ location.hash = p.startsWith("#")?p:("#"+p); }
+
+function renderNav(){
+  const p=path();
+  document.getElementById("nav").innerHTML =
+    `<div class="nav-sec">營運</div>`+
+    NAV.map(n=>{
+      const active = n.href==="#/" ? (p==="/"||p==="") : p.startsWith(n.href.slice(1));
+      return `<a href="${n.href}" class="${active?"active":""}">${n.label}</a>`;
+    }).join("");
+  document.getElementById("userLabel").textContent=currentUser().User_Name+" · "+(isAdmin()?"系統管理者":"員工");
+}
+
+function pageHeader(title, desc, actionsHtml){
+  return `<div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-bottom:1rem">
+    <div><h1 class="font-display">${title}</h1>${desc?`<p class="page-desc">${desc}</p>`:""}</div>
+    <div class="actions" style="margin:0">${actionsHtml||""}</div></div>`;
+}
+
+function viewLogin(){
+  return `<div style="max-width:420px;margin:3rem auto" class="panel">
+    <div style="display:flex;gap:.75rem;align-items:center;margin-bottom:1rem">
+      <div class="brand-mark"></div>
+      <div><div class="font-display" style="font-size:1.1rem">NORWAY COFFEE</div>
+      <div style="font-size:.85rem;color:var(--muted)">挪威的咖啡 · 配銷 ERP（單檔）</div></div>
+    </div>
+    <h1 class="font-display" style="font-size:1.5rem">登入</h1>
+    <form id="loginForm" style="margin-top:1rem">
+      <label class="block"><span>帳號</span><input class="field" autocomplete="username" name="user" value="admin" required /></label>
+      <label class="block"><span>密碼</span><input class="field" type="password" autocomplete="current-password" name="pass" value="admin" required /></label>
+      <div id="loginErr" class="err hidden"></div>
+      <button class="btn-primary" type="submit" style="width:100%;justify-content:center">登入</button>
+    </form>
+    <div style="margin-top:1rem;font-size:.8rem;color:var(--muted);background:var(--linen);padding:.75rem;border-radius:10px">
+      示範帳號：admin / admin　·　staff / staff
+    </div>
+  </div>`;
+}
+
+function viewHome(){
+  const c=state.customers.length, p=state.products.length, o=state.orders.length, s=state.shipments.filter(x=>x.Shipment_Status==="Posted").length;
+  return pageHeader("主頁總覽","挪威的咖啡配銷 ERP 本機單檔（W01 講義驗收）")+
+    `<div class="kpi">
+      <div class="card"><div class="n">${c}</div><div>客戶</div></div>
+      <div class="card"><div class="n">${p}</div><div>商品</div></div>
+      <div class="card"><div class="n">${o}</div><div>訂單</div></div>
+      <div class="card"><div class="n">${s}</div><div>已過帳出貨</div></div>
+    </div>
+    <div class="panel"><p style="margin:0;color:var(--muted);font-size:.9rem">請由設定開啟「第1週實驗室」，依序建立 C001／P001、報價轉訂單、確認、出貨與備份還原。</p>
+    <div class="actions"><a class="btn-primary" href="#/settings">前往設定</a>
+    <a class="btn-ghost" href="#/customers/new">新增客戶</a></div></div>`;
+}
+
+function viewCustomers(){
+  const q=(document.getElementById("custQ")||{}).value||window.__custQ||"";
+  window.__custQ=q;
+  const rows=state.customers.filter(c=>{
+    const n=q.trim().toLowerCase(); if(!n) return true;
+    return c.Customer_ID.toLowerCase().includes(n)||c.Customer_Name.toLowerCase().includes(n);
+  }).sort((a,b)=>a.Customer_ID.localeCompare(b.Customer_ID));
+  return pageHeader("客戶","客戶主檔",`<a class="btn-primary" href="#/customers/new">新增客戶</a>`)+
+    `<div class="panel" style="margin-bottom:1rem"><input class="field" id="custQ" placeholder="搜尋客戶編號／名稱" value="${q.replace(/"/g,"&quot;")}" /></div>
+    <div class="table-shell"><table><thead><tr><th>Customer_ID</th><th>名稱</th><th>分類</th><th>條件</th><th>狀態</th></tr></thead><tbody>
+    ${rows.length?rows.map(c=>`<tr><td class="mono">${c.Customer_ID}</td><td>${c.Customer_Name}</td><td>${c.Customer_Type}</td><td>${c.Payment_Terms}</td><td>${c.Is_Active?"啟用":"停用"}</td></tr>`).join(""):`<tr><td colspan="5" style="text-align:center;color:var(--muted)">尚無客戶</td></tr>`}
+    </tbody></table></div>`;
+}
+function viewCustomerNew(){
+  const preview=uid("C",state.customers,"Customer_ID");
+  return pageHeader("新增客戶","可指定 Customer_ID（如 C001）或留白自動流水號",`<a class="btn-ghost" href="#/customers">返回列表</a>`)+
+    `<form id="custForm" class="panel">
+      <div class="grid2">
+        <label class="block"><span>Customer_ID</span>
+          <input class="field" name="Customer_ID" id="Customer_ID" data-field="Customer_ID" placeholder="自動 ${preview}，或輸入 C001" /></label>
+        <label class="block"><span>客戶名稱 *</span>
+          <input class="field" name="Customer_Name" required placeholder="例如：嘉藥企業" /></label>
+        <label class="block"><span>客戶分類 *</span>
+          <select class="field" name="Customer_Type"><option>零售</option><option>批發</option><option>企業</option></select></label>
+        <label class="block"><span>聯絡人</span><input class="field" name="Contact" /></label>
+      </div>
+      <div id="custErr" class="notice error hidden"></div>
+      <div class="actions"><button class="btn-primary" type="submit">儲存</button>
+        <a class="btn-ghost" href="#/customers">取消</a></div>
+    </form>`;
+}
+
+function viewProducts(){
+  const q=(document.getElementById("prodQ")||{}).value||window.__prodQ||"";
+  window.__prodQ=q;
+  const rows=state.products.filter(p=>{
+    const n=q.trim().toLowerCase(); if(!n) return true;
+    return p.Product_ID.toLowerCase().includes(n)||p.Product_Name.toLowerCase().includes(n);
+  }).sort((a,b)=>a.Product_ID.localeCompare(b.Product_ID));
+  return pageHeader("商品","產品主檔：牌價與成本、啟停用。",`<a class="btn-primary" href="#/products/new">新增商品</a>`)+
+    `<div class="panel" style="margin-bottom:1rem"><input class="field" id="prodQ" placeholder="搜尋代號／名稱" value="${q.replace(/"/g,"&quot;")}" /></div>
+    <div class="table-shell"><table><thead><tr><th>商品編號</th><th>名稱</th><th>分類</th><th>牌價</th><th>成本</th><th>庫存</th><th>單位</th><th>狀態</th></tr></thead><tbody>
+    ${rows.length?rows.map(p=>`<tr>
+      <td class="mono"><a href="#/products/${p.Product_ID}">${p.Product_ID}</a></td>
+      <td>${p.Product_Name}</td><td>${p.Category}</td>
+      <td>NT$ ${fmt(p.List_Price)}</td><td>NT$ ${fmt(p.Cost)}</td>
+      <td class="mono">${p.On_Hand}</td><td>${p.Unit}</td><td>${p.Is_Active?"啟用":"停用"}</td></tr>`).join(""):
+      `<tr><td colspan="8" style="text-align:center;color:var(--muted)">尚無商品</td></tr>`}
+    </tbody></table></div>`;
+}
+function viewProductNew(){
+  const preview=uid("P",state.products,"Product_ID");
+  return pageHeader("新增商品","可指定 Product_ID（如 P001）與期初庫存",`<a class="btn-ghost" href="#/products">返回列表</a>`)+
+    `<form id="prodForm" class="panel">
+      <label class="block"><span>Product_ID</span>
+        <input class="field" name="Product_ID" id="Product_ID" data-field="Product_ID" placeholder="自動 ${preview}，或輸入 P001" /></label>
+      <label class="block"><span>商品名稱 *</span><input class="field" name="Product_Name" required /></label>
+      <div class="grid2">
+        <label class="block"><span>分類 *</span>
+          <select class="field" name="Category"><option>咖啡豆</option><option>濾掛</option><option>飲品</option><option>甜點</option><option>飲品原料</option><option>禮盒</option></select></label>
+        <label class="block"><span>單位 *</span><input class="field" name="Unit" value="包" /></label>
+      </div>
+      <label class="block"><span>期初庫存（On_Hand）</span>
+        <input class="field" type="number" min="0" step="1" name="Opening_Stock" data-field="Opening_Stock" value="0" /></label>
+      <div class="grid2">
+        <label class="block"><span>List_Price（元） *</span><input class="field" type="number" min="0" step="1" name="List_Price" value="0" required /></label>
+        <label class="block"><span>Cost（元） *</span><input class="field" type="number" min="0" step="1" name="Cost" value="0" required /></label>
+      </div>
+      <div id="prodErr" class="notice error hidden"></div>
+      <div class="actions"><button class="btn-primary" type="submit">建立商品</button>
+        <a class="btn-ghost" href="#/products">取消</a></div>
+    </form>`;
+}
+function viewProductDetail(id){
+  const p=state.products.find(x=>x.Product_ID===id);
+  if(!p) return pageHeader("商品","")+`<div class="notice error">找不到 ${id}</div>`;
+  return pageHeader(p.Product_ID, `${p.Product_Name} · ${p.Category}` , `<a class="btn-ghost" href="#/products">返回</a>`)+
+    `<div class="panel"><p>On_Hand 現有量：<strong>${p.On_Hand}</strong></p>
+    <p>保留 ${reservedOf(p.Product_ID)} · 可用 ${availableOf(p)}</p>
+    <p>List_Price NT$ ${fmt(p.List_Price)} · Cost NT$ ${fmt(p.Cost)}</p></div>`;
+}
+
+function viewQuotations(){
+  const rows=[...state.quotations].sort((a,b)=>b.Quote_Date.localeCompare(a.Quote_Date));
+  return pageHeader("報價單","",`<a class="btn-primary" href="#/quotations/new">新增報價</a>`)+
+    `<div class="table-shell"><table><thead><tr><th>報價單</th><th>客戶</th><th>狀態</th><th>總額</th><th></th></tr></thead><tbody>
+    ${rows.length?rows.map(q=>`<tr><td class="mono"><a href="#/quotations/${q.Quote_ID}">${q.Quote_ID}</a></td>
+      <td>${q.Customer_ID} ${customerName(q.Customer_ID)}</td><td>${q.Status}</td><td>NT$ ${fmt(q.Total_Amount)}</td>
+      <td><a href="#/quotations/${q.Quote_ID}">開啟</a></td></tr>`).join(""):
+      `<tr><td colspan="5" style="text-align:center;color:var(--muted)">尚無報價</td></tr>`}
+    </tbody></table></div>`;
+}
+function viewQuoteNew(){
+  const custs=state.customers.filter(c=>c.Is_Active);
+  const prods=state.products.filter(p=>p.Is_Active);
+  return pageHeader("新增報價",`Tax ${TAX_RATE*100}%`,`<a class="btn-ghost" href="#/quotations">返回</a>`)+
+    `<form id="quoteForm" class="panel">
+      <div class="grid2">
+        <label class="block"><span>客戶 *</span>
+          <select class="field" name="Customer_ID" required>
+            ${custs.map(c=>`<option value="${c.Customer_ID}">${c.Customer_ID} ${c.Customer_Name}</option>`).join("")||`<option value="">無客戶</option>`}
+          </select></label>
+        <label class="block"><span>整單折扣（元）</span><input class="field" type="number" min="0" step="1" name="Discount_Amount" value="0" /></label>
+      </div>
+      <div class="grid2">
+        <label class="block"><span>報價日 *</span><input class="field" type="date" name="Quote_Date" value="${today()}" required /></label>
+        <label class="block"><span>有效期限 *</span><input class="field" type="date" name="Valid_Until" value="${addDays(today(),14)}" required /></label>
+      </div>
+      <h3 class="font-display" style="font-size:1rem">明細</h3>
+      <div style="display:grid;gap:.5rem;grid-template-columns:1.4fr 5rem auto;align-items:end">
+        <label class="block" style="margin:0"><span>商品</span>
+          <select class="field" name="Product_ID">
+            ${prods.map(p=>`<option value="${p.Product_ID}">${p.Product_ID} ${p.Product_Name}（${fmt(p.List_Price)}）</option>`).join("")||`<option value="">無商品</option>`}
+          </select></label>
+        <label class="block" style="margin:0"><span>數量</span>
+          <input class="field" type="number" min="1" step="1" name="Qty" value="1" aria-label="數量" /></label>
+        <div></div>
+      </div>
+      <div id="quoteErr" class="notice error hidden"></div>
+      <div class="actions"><button class="btn-primary" type="submit">建立報價</button></div>
+    </form>`;
+}
+function viewQuoteDetail(id){
+  const q=state.quotations.find(x=>x.Quote_ID===id);
+  if(!q) return `<div class="notice error">找不到報價</div>`;
+  const lines=state.quotationDetails.filter(d=>d.Quote_ID===id);
+  const linked=state.orders.find(o=>o.Quote_ID===id);
+  return pageHeader(q.Quote_ID, `${q.Customer_ID} ${customerName(q.Customer_ID)} · ${q.Status} · 有效至 ${q.Valid_Until}`,
+    `<a class="btn-ghost" href="#/quotations">返回報價列表</a>`)+
+    `<div class="panel">
+      <div class="table-shell"><table><thead><tr><th>商品</th><th>數量</th><th>Unit_Price</th><th>金額</th></tr></thead><tbody>
+      ${lines.map(d=>`<tr><td>${d.Product_ID} ${d.Product_Name_Snapshot}</td><td>${d.Qty}</td><td>NT$ ${fmt(d.Unit_Price)}</td><td>NT$ ${fmt(d.Line_Amount)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="totals">
+        <div class="row"><span>小計 Subtotal</span><span>NT$ ${fmt(q.Subtotal)}</span></div>
+        <div class="row"><span>折扣</span><span>NT$ ${fmt(q.Discount_Amount||0)}</span></div>
+        <div class="row"><span>未稅稅基</span><span>NT$ ${fmt(q.Taxable_Base)}</span></div>
+        <div class="row"><span>稅額 5%</span><span>NT$ ${fmt(q.Tax_Amount)}</span></div>
+        <div class="row"><strong>總額</strong><strong>NT$ ${fmt(q.Total_Amount)}</strong></div>
+      </div>
+      <div class="actions" id="quoteActs">
+        ${q.Status==="Draft"?`<button class="btn-primary" data-act="Sent">送出</button>`:""}
+        ${q.Status==="Sent"&&isAdmin()?`<button class="btn-primary" data-act="Accepted">接受</button>`:""}
+        ${q.Status==="Accepted"&&!linked?`<button class="btn-primary" data-act="convert">轉成訂單</button>`:""}
+        ${linked?`<a class="btn-primary" href="#/orders/${linked.Order_ID}">開啟 ${linked.Order_ID}</a>`:""}
+      </div>
+      <div id="quoteFlash" class="notice info hidden" style="margin-top:1rem"></div>
+    </div>`;
+}
+
+function viewOrders(){
+  const rows=[...state.orders].sort((a,b)=>b.Order_Date.localeCompare(a.Order_Date));
+  return pageHeader("訂單","草稿 → 已確認 → 已取消",`<a class="btn-primary" href="#/quotations/new">新增報價轉單</a>`)+
+    `<div class="table-shell"><table><thead><tr><th>訂單編號</th><th>客戶</th><th>日期</th><th>狀態</th><th>含稅總額</th></tr></thead><tbody>
+    ${rows.length?rows.map(o=>`<tr>
+      <td class="mono"><a href="#/orders/${o.Order_ID}">${o.Order_ID}</a></td>
+      <td>${customerName(o.Customer_ID)}</td><td>${o.Order_Date}</td>
+      <td><span class="badge">${o.Order_Status}</span></td><td>NT$ ${fmt(o.Total_Amount)}</td></tr>`).join(""):
+      `<tr><td colspan="5" style="text-align:center;color:var(--muted)">尚無訂單</td></tr>`}
+    </tbody></table></div>`;
+}
+function viewOrderDetail(id){
+  const order=state.orders.find(o=>o.Order_ID===id);
+  if(!order) return pageHeader("訂單詳情","")+`<div class="notice error">找不到訂單「${id}」</div>`;
+  const lines=state.orderDetails.filter(d=>d.Order_ID===id);
+  return pageHeader(`訂單 ${order.Order_ID}`, `第 1 週 · ${order.Order_Status} · 確認不扣庫`,
+    `<a class="btn-ghost" href="#/orders">返回列表</a>`)+
+    `<div id="orderErr" class="notice error hidden"></div>
+    <div class="panel">
+      <p>訂單日 ${order.Order_Date} · 期望 ${order.Requested_Date} · 承諾 ${order.Promised_Date}</p>
+      <p>客戶 ${order.Customer_ID} ${customerName(order.Customer_ID)}</p>
+      <p>收貨地址 ${order.Ship_To_Address||"—"}</p>
+      <p>來源報價 ${order.Quote_ID||"—"} · 付款 ${order.Payment_Terms_Snapshot||"—"}</p>
+      <div class="totals">
+        <div class="row"><span class="text-muted">未稅小計</span><span>NT$ ${fmt(order.Subtotal)}</span></div>
+        <div class="row"><span>稅額 ${Math.round(order.Tax_Rate*100)}%</span><span>NT$ ${fmt(order.Tax_Amount)}</span></div>
+        <div class="row"><span class="text-muted">含稅總額</span><span class="font-semibold" data-field="Total_Amount">NT$ ${fmt(order.Total_Amount)}</span></div>
+      </div>
+      <div class="table-shell" style="margin-top:1rem"><table><thead><tr><th>商品</th><th>數量</th><th>單價</th><th>折後未稅</th></tr></thead><tbody>
+      ${lines.map(d=>`<tr><td>${d.Product_ID} ${d.Product_Name_Snapshot}</td><td>${d.Qty}</td><td>${fmt(d.Unit_Price)}</td><td>${fmt(d.Line_Amount)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="actions" style="margin-top:1rem">
+        ${order.Order_Status==="Draft"?`<button class="btn-primary" id="btnConfirmOrder" title="確認後會保留庫存，不會扣現有量">確認訂單（會保留、不扣現有）</button>`:""}
+        ${order.Order_Status==="Confirmed"?`<span class="badge ok">已確認</span> <a class="btn-ghost" href="#/shipping">前往出貨</a>`:""}
+      </div>
+    </div>`;
+}
+
+function viewShipping(){
+  const confirmed=state.orders.filter(o=>o.Order_Status==="Confirmed");
+  const shipable=confirmed.filter(o=>{
+    const lines=state.orderDetails.filter(d=>d.Order_ID===o.Order_ID);
+    return lines.some(d=>{
+      const rem=d.Qty-(d.Shipped_Qty||0);
+      const res=state.stockReservations.find(r=>r.Order_Line===d.Detail_ID&&r.Is_Active);
+      return rem>0&&res;
+    });
+  });
+  const ships=[...state.shipments].sort((a,b)=>b.Shipment_ID.localeCompare(a.Shipment_ID));
+  const selectedId=window.__shipSel || (ships[0]&&ships[0].Shipment_ID) || "";
+  const selected=state.shipments.find(s=>s.Shipment_ID===selectedId);
+  const selectedRows=state.shipmentDetails.filter(d=>d.Shipment_ID===selectedId);
+  return pageHeader("出貨","草稿不扣庫；管理者過帳後才減現有與保留。")+
+    `<div id="shipFlash" class="notice info hidden"></div>
+    <div id="shipError" class="notice error hidden"></div>
+    <div class="table-shell" style="margin-bottom:1rem"><table><thead><tr><th>出貨單</th><th>訂單</th><th>狀態</th><th>追蹤號</th><th></th></tr></thead><tbody>
+    ${ships.length?ships.map(s=>`<tr class="${s.Shipment_ID===selectedId?"active":""}">
+      <td class="mono">${s.Shipment_ID}</td><td class="mono"><a href="#/orders/${s.Order_ID}">${s.Order_ID}</a></td>
+      <td>${s.Shipment_Status}</td><td>${s.Tracking_No||"—"}</td>
+      <td><button type="button" class="btn-ghost" data-sel-ship="${s.Shipment_ID}">選取</button></td></tr>`).join(""):
+      `<tr><td colspan="5" style="text-align:center;color:var(--muted)">尚無出貨</td></tr>`}
+    </tbody></table></div>
+    ${selected?`<div class="panel" style="margin-bottom:1rem">
+      <h2 class="font-display" style="font-size:1rem">出貨詳情 · ${selected.Shipment_ID}</h2>
+      <p style="font-size:.9rem;color:var(--muted)">${selected.Delivery_Method} · ${selected.Carrier||"—"} · ${selected.Tracking_No||"—"}</p>
+      <div class="table-shell"><table><thead><tr><th>商品</th><th>出貨量</th><th>保留</th></tr></thead><tbody>
+      ${selectedRows.map(r=>`<tr><td>${r.Product_ID} ${r.Product_Name_Snapshot}</td><td>${r.Ship_Qty}</td><td class="mono">${r.Reservation_ID}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="actions">
+        ${selected.Shipment_Status==="Draft"?`<button type="button" class="btn-primary" id="btnPostShip">${isAdmin()?"Admin 出貨過帳":"嘗試過帳（Staff 應拒）"}</button>`:""}
+        ${selected.Shipment_Status==="Posted"?`<button type="button" class="btn-ghost" id="btnPostShipAgain">重按過帳（冪等）</button>`:""}
+      </div>
+    </div>`:""}
+    <section id="ship-create" class="panel">
+      <h2 class="font-display" style="font-size:1rem">來源訂單與可出貨檢查</h2>
+      <div class="table-shell" style="margin:.75rem 0"><table><thead><tr><th>訂單</th><th>客戶</th><th>可出</th><th></th></tr></thead><tbody>
+      ${shipable.length?shipable.map(o=>{
+        const lines=state.orderDetails.filter(d=>d.Order_ID===o.Order_ID).filter(d=>{
+          const rem=d.Qty-(d.Shipped_Qty||0); const res=state.stockReservations.find(r=>r.Order_Line===d.Detail_ID&&r.Is_Active);
+          return rem>0&&res;
+        });
+        const tip=lines.map(d=>`${d.Product_ID}×${d.Qty-(d.Shipped_Qty||0)}（保留 ${state.stockReservations.find(r=>r.Order_Line===d.Detail_ID&&r.Is_Active).Qty}）`).join("；");
+        return `<tr><td class="mono">${o.Order_ID}</td><td>${customerName(o.Customer_ID)}</td><td style="font-size:.8rem">${tip}</td>
+          <td><button type="button" class="btn-ghost" data-pick-order="${o.Order_ID}">選取</button></td></tr>`;
+      }).join(""):`<tr><td colspan="4" style="text-align:center;color:var(--muted)">無可出貨訂單</td></tr>`}
+      </tbody></table></div>
+      <div class="actions" style="align-items:flex-end">
+        <label class="block" style="margin:0;min-width:14rem"><span>來源訂單</span>
+          <select class="field" id="createOrderId">
+            <option value="">選擇訂單</option>
+            ${shipable.map(o=>`<option value="${o.Order_ID}">${o.Order_ID}</option>`).join("")}
+          </select></label>
+        <label class="block" style="margin:0"><span>承運人</span><input class="field" id="carrier" value="黑貓宅急便" /></label>
+        <label class="block" style="margin:0"><span>追蹤號</span><input class="field" id="tracking" value="" /></label>
+        <button type="button" class="btn-primary" id="btnCreateShip">建立出貨草稿</button>
+      </div>
+    </section>`;
+}
+
+function viewInventory(){
+  const rows=state.products.map(p=>({
+    ...p, Reserved:reservedOf(p.Product_ID), Available:availableOf(p)
+  }));
+  return pageHeader("庫存查詢與設定","單倉 WH01")+
+    `<div class="table-shell"><table><thead><tr><th>商品</th><th>現有量</th><th>保留量</th><th>可用量</th><th>單位</th></tr></thead><tbody>
+    ${rows.length?rows.map(p=>`<tr><td class="mono">${p.Product_ID}｜${p.Product_Name}</td>
+      <td>${p.On_Hand}</td><td>${p.Reserved}</td><td>${p.Available}</td><td>${p.Unit}</td></tr>`).join(""):
+      `<tr><td colspan="5" style="text-align:center;color:var(--muted)">尚無商品</td></tr>`}
+    </tbody></table></div>`;
+}
+function viewMoves(){
+  const rows=[...state.stockMoves].reverse();
+  return pageHeader("庫存異動紀錄","")+
+    `<div class="table-shell"><table><thead><tr><th>異動</th><th>商品</th><th>類型</th><th>數量</th><th>來源</th><th>狀態</th></tr></thead><tbody>
+    ${rows.length?rows.map(m=>`<tr><td class="mono">${m.Move_ID}</td><td>${m.Product_ID}</td><td>${m.Move_Type}</td>
+      <td>${m.Qty}</td><td class="mono">${m.Source_Doc_ID||"—"}</td><td>${m.Status}</td></tr>`).join(""):
+      `<tr><td colspan="6" style="text-align:center;color:var(--muted)">尚無異動</td></tr>`}
+    </tbody></table></div>`;
+}
+function viewReservations(){
+  const rows=state.stockReservations.filter(r=>r.Is_Active);
+  return pageHeader("訂單保留紀錄","")+
+    `<div class="table-shell"><table><thead><tr><th>保留</th><th>訂單</th><th>商品</th><th>數量</th><th>狀態</th></tr></thead><tbody>
+    ${rows.length?rows.map(r=>`<tr><td class="mono">${r.Reservation_ID}</td>
+      <td class="mono"><a href="#/orders/${r.Order_ID}">${r.Order_ID}</a></td>
+      <td>${r.Product_ID}</td><td>${r.Qty}</td><td>有效</td></tr>`).join(""):
+      `<tr><td colspan="5" style="text-align:center;color:var(--muted)">尚無保留</td></tr>`}
+    </tbody></table></div>`;
+}
+
+function viewSettings(){
+  if(!isAdmin()) return pageHeader("設定","")+`<div class="notice error">僅系統管理者可進入</div>`;
+  return pageHeader("設定","人員、本機資料與示範種子（僅此頁）")+
+    `<section class="panel" style="margin-bottom:1rem">
+      <h2 class="font-display" style="font-size:1rem">示範資料（僅設定）</h2>
+      <p style="font-size:.9rem;color:var(--muted)">業務頁面不再放置載入範例。第1週驗收請先清空再自建 C001／P001。</p>
+      <div class="actions">
+        <button type="button" class="btn-primary" data-w01="start-lab" id="btnWeek1Lab">第1週實驗室（清空）</button>
+      </div>
+      <div class="actions" style="border-top:1px solid var(--border-soft);padding-top:.85rem;margin-top:.85rem">
+        <button type="button" class="btn-ghost" id="btnExport">匯出本機備份</button>
+        <button type="button" class="btn-ghost" id="btnImport">匯入本機備份</button>
+        <input type="file" id="importFile" accept="application/json,.json" class="hidden" />
+      </div>
+    </section>
+    <div id="settingsDialog" class="dialog-backdrop hidden">
+      <div class="dialog">
+        <h3 class="font-display" style="margin-top:0">清空為第1週實驗室？</h3>
+        <p style="font-size:.9rem;color:var(--muted)">會清除客戶、商品、報價、訂單、出貨、庫存，僅保留登入帳號。此操作無法復原。</p>
+        <div class="actions">
+          <button type="button" class="btn-primary" id="btnWeek1Confirm">確認清空</button>
+          <button type="button" class="btn-ghost" id="btnWeek1Cancel">取消</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function route(){
+  if(!ensureAuth() && path()!=="/login"){ go("/login"); }
+  const p=path();
+  renderNav();
+  const app=document.getElementById("app");
+  let html="";
+  if(p==="/login"){ html=viewLogin(); }
+  else if(p==="/"||p===""){ html=viewHome(); }
+  else if(p==="/customers"){ html=viewCustomers(); }
+  else if(p==="/customers/new"){ html=viewCustomerNew(); }
+  else if(p==="/products"){ html=viewProducts(); }
+  else if(p==="/products/new"){ html=viewProductNew(); }
+  else if(p.startsWith("/products/")){ html=viewProductDetail(decodeURIComponent(p.slice("/products/".length))); }
+  else if(p==="/quotations"){ html=viewQuotations(); }
+  else if(p==="/quotations/new"){ html=viewQuoteNew(); }
+  else if(p.startsWith("/quotations/")){ html=viewQuoteDetail(decodeURIComponent(p.slice("/quotations/".length))); }
+  else if(p==="/orders"){ html=viewOrders(); }
+  else if(p.startsWith("/orders/")){ html=viewOrderDetail(decodeURIComponent(p.slice("/orders/".length))); }
+  else if(p==="/shipping"){ html=viewShipping(); }
+  else if(p==="/inventory"){ html=viewInventory(); }
+  else if(p==="/inventory/moves"){ html=viewMoves(); }
+  else if(p==="/inventory/reservations"){ html=viewReservations(); }
+  else if(p==="/settings"){ html=viewSettings(); }
+  else { html=`<div class="notice error">找不到頁面 ${p}</div><a href="#/">回主頁</a>`; }
+  app.innerHTML=html;
+  bind(p);
+}
+
+function bind(p){
+  if(p==="/login"){
+    const f=document.getElementById("loginForm");
+    f&&f.addEventListener("submit",e=>{
+      e.preventDefault();
+      const fd=new FormData(f);
+      const r=login(fd.get("user"), fd.get("pass"));
+      if(!r.ok){ const err=document.getElementById("loginErr"); err.textContent=r.message; err.classList.remove("hidden"); return; }
+      go("/");
+    });
+  }
+  if(p==="/customers"){
+    const q=document.getElementById("custQ");
+    q&&q.addEventListener("input",()=>{ window.__custQ=q.value; route(); q.focus(); const el=document.getElementById("custQ"); if(el){ el.value=window.__custQ; el.focus(); el.selectionStart=el.selectionEnd=el.value.length; }});
+  }
+  if(p==="/customers/new"){
+    const f=document.getElementById("custForm");
+    f&&f.addEventListener("submit",e=>{
+      e.preventDefault();
+      const fd=new FormData(f);
+      const r=createCustomer(Object.fromEntries(fd.entries()));
+      if(!r.ok){ const err=document.getElementById("custErr"); err.textContent=r.message; err.classList.remove("hidden"); toast(r.message,"error"); return; }
+      toast(r.message,"success"); go("/customers");
+    });
+  }
+  if(p==="/products"){
+    const q=document.getElementById("prodQ");
+    q&&q.addEventListener("input",()=>{ window.__prodQ=q.value; const v=q.value; route(); const el=document.getElementById("prodQ"); if(el){ el.value=v; el.focus(); el.selectionStart=el.selectionEnd=el.value.length; }});
+  }
+  if(p==="/products/new"){
+    const f=document.getElementById("prodForm");
+    f&&f.addEventListener("submit",e=>{
+      e.preventDefault();
+      const fd=new FormData(f);
+      const r=createProduct(Object.fromEntries(fd.entries()));
+      if(!r.ok){ const err=document.getElementById("prodErr"); err.textContent=r.message; err.classList.remove("hidden"); toast(r.message,"error"); return; }
+      toast(r.message,"success"); go("/products/"+r.product.Product_ID);
+    });
+  }
+  if(p==="/quotations/new"){
+    const f=document.getElementById("quoteForm");
+    f&&f.addEventListener("submit",e=>{
+      e.preventDefault();
+      const fd=new FormData(f);
+      try{
+        const r=createQuote({
+          Customer_ID:fd.get("Customer_ID"), Quote_Date:fd.get("Quote_Date"), Valid_Until:fd.get("Valid_Until"),
+          Discount_Amount:fd.get("Discount_Amount"),
+          lines:[{Product_ID:fd.get("Product_ID"), Qty:Math.max(1, parseInt(fd.get("Qty")||"1",10)||1)}]
+        });
+        if(!r.ok){ document.getElementById("quoteErr").textContent=r.message; document.getElementById("quoteErr").classList.remove("hidden"); toast(r.message,"error"); return; }
+        toast("已建立 "+r.quotation.Quote_ID,"success"); go("/quotations/"+r.quotation.Quote_ID);
+      }catch(err){ toast(err.message||"失敗","error"); }
+    });
+  }
+  if(p.startsWith("/quotations/") && p!=="/quotations/new"){
+    const id=decodeURIComponent(p.slice("/quotations/".length));
+    const acts=document.getElementById("quoteActs");
+    acts&&acts.addEventListener("click",e=>{
+      const btn=e.target.closest("button[data-act]"); if(!btn) return;
+      const act=btn.getAttribute("data-act");
+      if(act==="convert"){
+        const r=convertQuote(id);
+        const flash=document.getElementById("quoteFlash");
+        flash.textContent=r.message||""; flash.classList.remove("hidden"); flash.className="notice "+(r.ok?"info":"error");
+        toast(r.message, r.ok?"success":"error");
+        if(r.ok&&r.order) go("/orders/"+r.order.Order_ID);
+        return;
+      }
+      const r=setQuoteStatus(id, act);
+      toast(r.message|| (r.ok?"已更新":"失敗"), r.ok?"success":"error");
+      route();
+    });
+  }
+  if(p.startsWith("/orders/") && p!=="/orders"){
+    const id=decodeURIComponent(p.slice("/orders/".length));
+    const btn=document.getElementById("btnConfirmOrder");
+    btn&&btn.addEventListener("click",()=>{
+      const r=confirmOrder(id);
+      const err=document.getElementById("orderErr");
+      if(!r.ok){ err.textContent=r.message; err.classList.remove("hidden"); toast(r.message,"error"); return; }
+      toast(r.message,"success"); route();
+    });
+  }
+  if(p==="/shipping"){
+    document.querySelectorAll("[data-sel-ship]").forEach(b=>b.addEventListener("click",()=>{ window.__shipSel=b.getAttribute("data-sel-ship"); route(); }));
+    document.querySelectorAll("[data-pick-order]").forEach(b=>b.addEventListener("click",()=>{
+      const sel=document.getElementById("createOrderId"); if(sel) sel.value=b.getAttribute("data-pick-order");
+    }));
+    const create=document.getElementById("btnCreateShip");
+    create&&create.addEventListener("click",()=>{
+      const oid=document.getElementById("createOrderId").value;
+      const track=document.getElementById("tracking").value;
+      const r=createShipment(oid, track);
+      const err=document.getElementById("shipError"); const flash=document.getElementById("shipFlash");
+      if(!r.ok){ err.textContent=r.message; err.classList.remove("hidden"); flash.classList.add("hidden"); toast(r.message,"error"); return; }
+      err.classList.add("hidden"); flash.textContent=r.message; flash.classList.remove("hidden");
+      window.__shipSel=r.shipment.Shipment_ID; toast(r.message,"success"); route();
+    });
+    const post=document.getElementById("btnPostShip")||document.getElementById("btnPostShipAgain");
+    post&&post.addEventListener("click",()=>{
+      const sid=window.__shipSel; const r=postShipment(sid);
+      const err=document.getElementById("shipError"); const flash=document.getElementById("shipFlash");
+      if(!r.ok){ err.textContent=r.message; err.classList.remove("hidden"); toast(r.message,"error"); route(); return; }
+      err.classList.add("hidden"); flash.textContent=r.message; flash.classList.remove("hidden");
+      toast(r.message,"success"); route();
+    });
+  }
+  if(p==="/settings"){
+    document.getElementById("btnWeek1Lab")&&document.getElementById("btnWeek1Lab").addEventListener("click",()=>{
+      document.getElementById("settingsDialog").classList.remove("hidden");
+    });
+    document.getElementById("btnWeek1Cancel")&&document.getElementById("btnWeek1Cancel").addEventListener("click",()=>{
+      document.getElementById("settingsDialog").classList.add("hidden");
+    });
+    document.getElementById("btnWeek1Confirm")&&document.getElementById("btnWeek1Confirm").addEventListener("click",()=>{
+      document.getElementById("settingsDialog").classList.add("hidden");
+      startWeek1Lab();
+    });
+    document.getElementById("btnExport")&&document.getElementById("btnExport").addEventListener("click", exportBackup);
+    document.getElementById("btnImport")&&document.getElementById("btnImport").addEventListener("click",()=>document.getElementById("importFile").click());
+    document.getElementById("importFile")&&document.getElementById("importFile").addEventListener("change",e=>{
+      importBackup(e.target.files&&e.target.files[0]); e.target.value="";
+    });
+  }
+}
+
+window.addEventListener("hashchange", route);
+if(!location.hash) location.hash="#/";
+if(!ensureAuth()) location.hash="#/login";
+route();
+})();
+</script>
+</body>
+</html>
